@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f8fc">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{{ page_title }} · COSMIC ORDER-TO-AUDIT</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/app.css') }}" rel="stylesheet">
+</head>
+<body>
+  {% if current_user.is_authenticated %}
+    <div class="app-shell">
+      <aside class="sidebar" id="appSidebar" aria-label="Main navigation">
+        <div class="sidebar-brand-row">
+          <a class="brand" href="{{ url_for('dashboard') }}">
+            <span class="brand-mark">OA</span>
+            <span class="brand-copy">Cosmic Order-to-Audit<small>Food Manufacturing ERP</small></span>
+          </a>
+          <button class="sidebar-collapse" id="sidebarCollapse" type="button" aria-label="Collapse sidebar" title="Collapse sidebar" aria-pressed="false">
+            <i class="bi bi-layout-sidebar-inset" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="sidebar-scroll">
+          <div class="role-nav-identity">
+            <span class="role-nav-icon"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
+            <span><small>ROLE WORKSPACE</small><strong>{{ role_labels.get(current_user.role, current_user.role) }}</strong></span>
+          </div>
+          <div class="nav-caption">YOUR WORKSPACE</div>
+          <a class="side-link{% if request.endpoint == 'dashboard' %} active{% endif %}" href="{{ url_for('dashboard') }}" aria-label="Overview" {% if request.endpoint == 'dashboard' %}aria-current="page"{% endif %}>
+            <i class="bi bi-house-door" aria-hidden="true"></i><span class="side-link-label">Overview</span>
+          </a>
+          {% set active_section = namespace(value='') %}
+          {% for item in workspace_menus %}
+            {% if active_section.value != item.section %}
+              <div class="nav-caption{% if not loop.first %} nav-caption-spaced{% endif %}">{{ item.section }}</div>
+              {% set active_section.value = item.section %}
+            {% endif %}
+            <a class="side-link{% if request.endpoint == item.endpoint %} active{% endif %}" href="{{ url_for(item.endpoint) }}" aria-label="{{ item.label }}" {% if request.endpoint == item.endpoint %}aria-current="page"{% endif %}>
+              <i class="bi {{ item.icon }}" aria-hidden="true"></i><span class="side-link-label">{{ item.label }}</span>
+              {% if item.badge %}<span class="side-link-badge" aria-label="{{ item.badge }} items need attention">{{ item.badge if item.badge < 100 else "99+" }}</span>{% endif %}
+            </a>
+          {% endfor %}
+          <div class="nav-caption nav-caption-spaced">YOUR ACCOUNT</div>
+          <a class="side-link{% if request.endpoint == 'users.profile' %} active{% endif %}" href="{{ url_for('users.profile') }}" aria-label="Settings and profile">
+            <i class="bi bi-gear" aria-hidden="true"></i><span class="side-link-label">Settings</span>
+          </a>
+          {% if request.endpoint == "dashboard" %}
+            <a class="side-link" href="{{ url_for('dashboard') }}#factory-lab" aria-label="Factory Learning Lab">
+              <i class="bi bi-mortarboard-fill" aria-hidden="true"></i><span class="side-link-label">Factory Learning Lab</span>
+            </a>
+          {% endif %}
+        </div>
+        <div class="sidebar-footer">
+          <div class="sidebar-user">
+            <span class="avatar">{{ current_user.display_name[:1] }}</span>
+            <span class="sidebar-user-name">
+              <strong>{{ current_user.display_name }}</strong>
+              <small>{{ role_labels.get(current_user.role, current_user.role) }}</small>
+            </span>
+          </div>
+          <form method="post" action="{{ url_for('auth.logout') }}" class="sidebar-logout-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="side-link sidebar-logout" aria-label="Sign out">
+              <i class="bi bi-box-arrow-right" aria-hidden="true"></i><span class="side-link-label">Sign out</span>
+            </button>
+          </form>
+        </div>
+      </aside>
+      <nav class="mobile-workspace-dock" aria-label="Mobile workspace navigation">
+        <a href="{{ url_for('dashboard') }}"{% if request.endpoint == 'dashboard' %} aria-current="page"{% endif %}>
+          <i class="bi bi-grid-1x2-fill" aria-hidden="true"></i><span>Overview</span>
+        </a>
+        <a href="{{ url_for('orders.intelligence') }}"{% if request.endpoint == 'orders.intelligence' %} aria-current="page"{% endif %}>
+          <i class="bi bi-stars" aria-hidden="true"></i><span>Orders</span>
+        </a>
+        {% if current_user.role in ("factory_admin", "production_supervisor", "accountant_auditor", "owner") %}
+          <a href="{{ url_for('production.intelligence') }}"{% if request.endpoint == 'production.intelligence' %} aria-current="page"{% endif %}>
+            <i class="bi bi-gear-wide-connected" aria-hidden="true"></i><span>Production</span>
+          </a>
+          <a href="{{ url_for('inventory.intelligence') }}"{% if request.endpoint == 'inventory.intelligence' %} aria-current="page"{% endif %}>
+            <i class="bi bi-box-seam" aria-hidden="true"></i><span>Stock</span>
+          </a>
+        {% endif %}
+        {% if current_user.role in ("factory_admin", "accountant_auditor", "owner") %}
+          <a href="{{ url_for('finance.intelligence') }}"{% if request.endpoint == 'finance.intelligence' %} aria-current="page"{% endif %}>
+            <i class="bi bi-shield-check" aria-hidden="true"></i><span>Audit</span>
+          </a>
+        {% endif %}
+      </nav>
+      <main class="main-panel">
+        <header class="topbar">
+          <div class="topbar-leading">
+            <button class="mobile-nav-toggle" id="mobileNavToggle" type="button" aria-label="Open navigation" aria-controls="appSidebar" aria-expanded="false">
+              <i class="bi bi-list" aria-hidden="true"></i>
+            </button>
+            <div>
+              <nav class="breadcrumbs" aria-label="Breadcrumb">
+                <a href="{{ url_for('dashboard') }}">Workspace</a>
+                <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                <span aria-current="page">{{ "Overview" if request.endpoint == "dashboard" else page_title }}</span>
+              </nav>
+              <h1>{{ page_title }}</h1>
+            </div>
+          </div>
+          <div class="topbar-actions">
+            {% if current_user.role in ("factory_admin", "owner") %}
+              <a class="btn btn-primary btn-sm" href="{{ url_for('products.manage') }}">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i> Add product
+              </a>
+            {% endif %}
+            <button class="icon-button theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode">
+              <i class="bi bi-moon-stars" aria-hidden="true"></i>
+            </button>
+            <details class="header-menu notifications-menu">
+              <summary class="icon-button notification-toggle" aria-label="Open notifications" title="Notifications">
+                <i class="bi bi-bell" aria-hidden="true"></i>
+                <span class="notification-dot" aria-hidden="true"></span>
+              </summary>
+              <section class="header-popover notification-popover" aria-label="Notifications">
+                <div class="popover-heading">
+                  <span><strong>Updates</strong><small>Workspace notices</small></span>
+                  <span class="popover-spark"><i class="bi bi-stars" aria-hidden="true"></i></span>
+                </div>
+                <div class="notification-item" id="learningUpdate">
+                  <span class="notification-icon"><i class="bi bi-lightbulb" aria-hidden="true"></i></span>
+                  <span><strong>Learning Lab is ready</strong><small>Explore 30 benchmark practice challenges. Progress stays in this browser.</small></span>
+                </div>
+                <div class="notification-empty" id="notificationsEmpty" hidden>You're all caught up. Live business alerts will appear when ERP workflows are added.</div>
+                <button class="popover-action" id="markUpdatesRead" type="button">Mark update as read</button>
+              </section>
+            </details>
+            <details class="header-menu profile-menu">
+              <summary class="profile-menu-toggle" aria-label="Open user menu">
+                <span class="header-avatar">{{ current_user.display_name[:1] }}</span>
+                <span class="header-user-copy"><strong>{{ current_user.display_name }}</strong><small>{{ role_labels.get(current_user.role, current_user.role) }}</small></span>
+                <i class="bi bi-chevron-down profile-chevron" aria-hidden="true"></i>
+              </summary>
+              <section class="header-popover profile-popover" aria-label="User menu">
+                <div class="popover-user">
+                  <span class="header-avatar popover-avatar">{{ current_user.display_name[:1] }}</span>
+                  <span><strong>{{ current_user.display_name }}</strong><small>{{ role_labels.get(current_user.role, current_user.role) }}</small></span>
+                </div>
+                <a class="popover-link" href="{{ url_for('users.profile') }}"><i class="bi bi-person-gear" aria-hidden="true"></i> My profile</a>
+                <form method="post" action="{{ url_for('auth.logout') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="popover-link popover-signout" type="submit"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign out</button>
+                </form>
+              </section>
+            </details>
+          </div>
+        </header>
+        <section class="page-content">
+          {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+              {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                  {{ message }}
+                  <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+              {% endfor %}
+            {% endif %}
+          {% endwith %}
+          {% block content %}{% endblock %}
+        </section>
+      </main>
+    </div>
+  {% else %}
+    <main class="auth-shell">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="auth-messages">
+            {% for category, message in messages %}
+              <div class="alert alert-{{ category }}" role="alert">{{ message }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+      {% block auth_content %}{% endblock %}
+    </main>
+  {% endif %}
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{{ url_for('static', filename='js/app-shell.js') }}" defer></script>
+  {% block page_scripts %}{% endblock %}
+</body>
+</html>

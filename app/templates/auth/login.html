@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block auth_content %}
+  <section class="login-layout">
+    <div class="login-intro">
+      <div class="brand brand-light">
+        <span class="brand-mark">OA</span>
+        <span>Cosmic Order-to-Audit<small>Food Manufacturing ERP</small></span>
+      </div>
+      <div class="intro-copy">
+        <div class="login-graphic" aria-hidden="true">
+          <span class="graphic-orbit graphic-orbit-one"></span>
+          <span class="graphic-orbit graphic-orbit-two"></span>
+          <span class="graphic-core"><i class="bi bi-box-seam-fill"></i></span>
+          <span class="graphic-node node-one"><i class="bi bi-receipt-cutoff"></i></span>
+          <span class="graphic-node node-two"><i class="bi bi-clipboard2-check"></i></span>
+          <span class="graphic-node node-three"><i class="bi bi-bar-chart-line"></i></span>
+        </div>
+        <div class="eyebrow">COSMIC ORDER-TO-AUDIT · ONE CONNECTED FACTORY</div>
+        <h1>Make every order<br>count.</h1>
+        <p>Bring people, production and business records together in one clear workspace.</p>
+        <div class="login-pills">
+          <span><i class="bi bi-shield-check" aria-hidden="true"></i> Role protected</span>
+          <span><i class="bi bi-journal-check" aria-hidden="true"></i> Audit aware</span>
+        </div>
+      </div>
+      <div class="intro-footer"><span class="intro-status-dot"></span> NIT Trichy Internship Project <span>·</span> Local demo</div>
+    </div>
+    <div class="login-side">
+      <div class="login-card">
+        <div class="login-card-top">
+          <span class="login-step"><i class="bi bi-lock-fill" aria-hidden="true"></i> SECURE SIGN IN</span>
+          <button class="icon-button theme-toggle login-theme-toggle" type="button" aria-label="Switch to dark mode" title="Switch to dark mode">
+            <i class="bi bi-moon-stars" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="eyebrow text-primary">WELCOME BACK</div>
+        <h2>Sign in to your account</h2>
+        <p class="login-subtitle">Enter your details to open your workspace.</p>
+        <form method="post" novalidate>
+          {{ form.hidden_tag() }}
+          <div class="mb-3">
+            {{ form.username.label(class="form-label") }}
+            <span class="login-input-wrap"><i class="bi bi-person" aria-hidden="true"></i>{{ form.username(class="form-control form-control-lg" + (" is-invalid" if form.username.errors else "")) }}</span>
+            {% for error in form.username.errors %}
+              <div class="invalid-feedback d-block">{{ error }}</div>
+            {% endfor %}
+          </div>
+          <div class="mb-3">
+            {{ form.password.label(class="form-label") }}
+            <span class="login-input-wrap"><i class="bi bi-key" aria-hidden="true"></i>{{ form.password(class="form-control form-control-lg" + (" is-invalid" if form.password.errors else "")) }}</span>
+            {% for error in form.password.errors %}
+              <div class="invalid-feedback d-block">{{ error }}</div>
+            {% endfor %}
+          </div>
+          <div class="d-flex justify-content-between align-items-center mb-4">
+            <div class="form-check">
+              {{ form.remember(class="form-check-input") }}
+              {{ form.remember.label(class="form-check-label") }}
+            </div>
+          </div>
+          {{ form.submit(class="btn btn-primary btn-lg w-100 login-submit") }}
+        </form>
+        <div class="demo-hint">
+          <span class="demo-hint-icon"><i class="bi bi-info-circle-fill" aria-hidden="true"></i></span>
+          <span><strong>Local demo accounts</strong><small>All five sample roles use the password set in <code>DEMO_PASSWORD</code>.</small></span>
+        </div>
+        <div class="login-security"><i class="bi bi-shield-lock" aria-hidden="true"></i> Protected session <span>·</span> Passwords are securely hashed</div>
+      </div>
+    </div>
+  </section>
+{% endblock %}

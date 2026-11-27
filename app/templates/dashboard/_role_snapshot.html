@@ -1,0 +1,140 @@
+<section class="role-overview" aria-labelledby="roleOverviewTitle">
+  <div class="role-overview-heading">
+    <div>
+      <span class="role-overview-kicker"><i class="bi bi-stars" aria-hidden="true"></i> {{ dashboard_data.workspace }}</span>
+      <h2 id="roleOverviewTitle">{{ dashboard_data.workspace }}</h2>
+      <p>{{ dashboard_data.description }}</p>
+    </div>
+    <span class="live-data-badge">
+      <i class="bi bi-database-check" aria-hidden="true"></i>
+      {% if dashboard_data.read_only %}READ-ONLY SNAPSHOT{% else %}LIVE DATABASE SNAPSHOT{% endif %}
+    </span>
+  </div>
+
+  <section class="role-metric-grid" id="roleMetrics" aria-label="{{ dashboard_data.workspace }} metrics" tabindex="-1">
+    {% for metric in dashboard_data.metrics %}
+      <article class="role-metric-card tone-{{ metric.tone }}">
+        <div class="role-metric-topline">
+          <span>{{ metric.label }}</span>
+          <i class="bi {{ metric.icon }}" aria-hidden="true"></i>
+        </div>
+        <strong class="role-metric-value">{{ metric.value }}</strong>
+        <small>{{ metric.caption }}</small>
+      </article>
+    {% endfor %}
+  </section>
+
+  <section class="role-action-panel" aria-label="{{ dashboard_data.workspace }} quick actions">
+    <div class="role-action-copy">
+      <span class="role-action-icon"><i class="bi bi-lightning-charge" aria-hidden="true"></i></span>
+      <div>
+        <h3>{{ dashboard_data.actions.title }}</h3>
+        <p>{{ dashboard_data.actions.description }}</p>
+      </div>
+    </div>
+    <div class="role-action-buttons">
+      <a class="btn role-action-primary" href="{{ url_for('finance.intelligence') if dashboard_data.actions.get('primary_target') == 'finance' else url_for('production.intelligence') if dashboard_data.actions.get('primary_target') == 'production' else url_for('orders.intelligence') }}">
+        <i class="bi bi-stars" aria-hidden="true"></i>{{ dashboard_data.actions.button }}
+      </a>
+      <a class="btn role-action-secondary" href="{{ dashboard_data.actions.secondary_target }}">
+        <i class="bi {{ dashboard_data.actions.secondary_icon }}" aria-hidden="true"></i>{{ dashboard_data.actions.secondary }}
+      </a>
+    </div>
+  </section>
+
+  {% if dashboard_data.charts %}
+    <section class="role-chart-grid" id="roleCharts" aria-label="Database-backed performance charts" tabindex="-1">
+      {% for chart in dashboard_data.charts %}
+        <article class="role-panel role-chart-panel">
+          <div class="role-panel-heading">
+            <div>
+              <h3>{{ chart.title }}</h3>
+              <p>{{ chart.description }}</p>
+            </div>
+            <i class="bi bi-activity" aria-hidden="true"></i>
+          </div>
+          {% if chart.labels %}
+            <div class="role-chart-wrap">
+              <canvas id="{{ chart.id }}" role="img" aria-label="{{ chart.title }} from saved database records"></canvas>
+            </div>
+            <p class="role-chart-fallback" id="{{ chart.id }}Fallback" hidden>Chart.js is unavailable; the underlying figures remain available in the SQLite records.</p>
+          {% else %}
+            <div class="role-empty role-chart-empty">
+              <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
+              <span>No saved records to chart yet. This chart will populate from business transactions.</span>
+            </div>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  <section class="role-detail-grid" aria-label="{{ dashboard_data.workspace }} details">
+    <article class="role-panel role-activity-panel" id="roleActivity" tabindex="-1">
+      <div class="role-panel-heading">
+        <div>
+          <h3>{{ dashboard_data.activity_title }}</h3>
+          <p>Most recent records from this workspace.</p>
+        </div>
+        <i class="bi {% if dashboard_data.read_only %}bi-shield-lock{% else %}bi-clock-history{% endif %}" aria-hidden="true"></i>
+      </div>
+      {% if dashboard_data.activity %}
+        <div class="role-activity-list">
+          {% for item in dashboard_data.activity %}
+            <div class="role-activity-item">
+              <span class="role-activity-mark" aria-hidden="true"><i class="bi bi-record-circle"></i></span>
+              <span class="role-activity-copy">
+                <strong>{{ item.title }}</strong>
+                <small>{{ item.subtitle }}</small>
+              </span>
+              <span class="role-activity-meta">
+                <small>{{ item.status }}</small>
+                {% if item.value %}<strong>{{ item.value }}</strong>{% endif %}
+              </span>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="role-empty">
+          <i class="bi bi-inbox" aria-hidden="true"></i>
+          <span>{{ dashboard_data.activity_empty }}</span>
+        </div>
+      {% endif %}
+    </article>
+
+    {% if dashboard_data.stock or current_user.role == "production_supervisor" %}
+      <article class="role-panel role-stock-panel" id="roleStock" tabindex="-1">
+        <div class="role-panel-heading">
+          <div>
+            <h3>Raw material balances</h3>
+            <p>Current balances calculated from the stock ledger.</p>
+          </div>
+          <i class="bi bi-boxes" aria-hidden="true"></i>
+        </div>
+        {% if dashboard_data.stock %}
+          <div class="role-stock-list">
+            {% for item in dashboard_data.stock %}
+              <div><span>{{ item.name }}</span><strong>{{ item.balance }}</strong></div>
+            {% endfor %}
+          </div>
+          <p class="role-data-note">No stock figure is inferred from the benchmark preview.</p>
+        {% else %}
+          <div class="role-empty">
+            <i class="bi bi-inbox" aria-hidden="true"></i>
+            <span>No raw-material balances are recorded in the stock ledger yet.</span>
+          </div>
+        {% endif %}
+      </article>
+    {% elif dashboard_data.read_only %}
+      <aside class="role-panel role-read-only-note">
+        <i class="bi bi-shield-check" aria-hidden="true"></i>
+        <div>
+          <h3>Auditor access</h3>
+          <p>This dashboard is read-only. It summarizes saved records and does not provide transaction controls.</p>
+        </div>
+      </aside>
+    {% endif %}
+  </section>
+</section>
+
+<script id="roleDashboardChartData" type="application/json">{{ dashboard_data.charts|tojson }}</script>

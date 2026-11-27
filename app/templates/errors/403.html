@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+  <div class="empty-state">
+    <div class="empty-code">403</div>
+    <h2>This area is not available to your role</h2>
+    <p>Ask the system owner if you believe you should have access.</p>
+    <a class="btn btn-primary" href="{{ url_for('dashboard') }}">Back to workspace</a>
+  </div>
+{% endblock %}

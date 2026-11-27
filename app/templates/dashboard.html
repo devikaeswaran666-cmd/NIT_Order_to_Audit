@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block content %}
+  {% include "dashboard/_factory_overview.html" %}
+  {% include "dashboard/_role_snapshot.html" %}
+
+  <section class="dashboard-hero">
+    <div class="hero-copy">
+      <span class="hero-kicker">✨ YOUR FACTORY, AT A GLANCE</span>
+      <h2>Good day, {{ current_user.display_name.split()[0] }}!</h2>
+      <p>Every great audit starts with one good decision. Pick a mission and explore the numbers.</p>
+      <a class="btn hero-button" href="#factory-quest">Start today's quest <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <span class="hero-orbit orbit-one"></span>
+      <span class="hero-orbit orbit-two"></span>
+      <span class="hero-emoji">🥨</span>
+      <span class="hero-spark spark-one">✦</span>
+      <span class="hero-spark spark-two">✦</span>
+    </div>
+    <span class="preview-stamp">DEMO PREVIEW · SAMPLE NUMBERS</span>
+  </section>
+
+  <section class="metric-grid" aria-label="Sample business metrics">
+    <article class="metric-card metric-violet">
+      <div class="metric-topline"><span>Production yield</span><span class="metric-icon">🏭</span></div>
+      <div class="metric-value">94<span class="metric-unit">%</span></div>
+      <div class="metric-foot"><span>188 good packets</span><span>of 200 planned</span></div>
+      <div class="metric-track"><span style="width: 94%"></span></div>
+    </article>
+    <article class="metric-card metric-mint">
+      <div class="metric-topline"><span>Finished goods</span><span class="metric-icon">📦</span></div>
+      <div class="metric-value">88<span class="metric-unit"> pkts</span></div>
+      <div class="metric-foot"><span>After Order 1 dispatch</span><span>sample</span></div>
+      <div class="metric-track"><span style="width: 44%"></span></div>
+    </article>
+    <article class="metric-card metric-amber">
+      <div class="metric-topline"><span>Dispatch alert</span><span class="metric-icon">🚚</span></div>
+      <div class="metric-value">32<span class="metric-unit"> pkts</span></div>
+      <div class="metric-foot"><span>Order 2 stock shortage</span><span>do not dispatch</span></div>
+      <div class="metric-track"><span style="width: 32%"></span></div>
+    </article>
+    <article class="metric-card metric-rose">
+      <div class="metric-topline"><span>Customer balance</span><span class="metric-icon">💳</span></div>
+      <div class="metric-value"><span class="metric-currency">₹</span>3,875</div>
+      <div class="metric-foot"><span>Order 1 outstanding</span><span>sample</span></div>
+      <div class="metric-track"><span style="width: 49%"></span></div>
+    </article>
+  </section>
+
+  <div class="dashboard-section-title">
+    <div>
+      <span class="section-kicker">THE LIVE STORY</span>
+      <h2>Follow the batch</h2>
+    </div>
+    <span class="sample-label"><span></span> Benchmark preview</span>
+  </div>
+
+  <section class="row g-3 story-grid" aria-label="Sample production and stock charts">
+    <div class="col-xl-7">
+      <article class="insight-card chart-card">
+        <div class="card-heading">
+          <div><h3>Batch #M-001</h3><p>Planned output versus what made it into good packets</p></div>
+          <span class="chart-badge">200 planned</span>
+        </div>
+        <div class="chart-wrap"><canvas id="productionChart" role="img" aria-label="Bar chart: 200 packets planned, 188 good packets, 6 damaged pouches"></canvas></div>
+        <div class="chart-takeaway"><span class="takeaway-mark">↗</span><span><strong>12 packets below target</strong> — yield variance is -6%.</span></div>
+        <div class="chart-fallback" id="productionFallback">Planned: 200 packets · Good: 188 packets · Damaged pouches: 6</div>
+      </article>
+    </div>
+    <div class="col-xl-5">
+      <article class="insight-card stock-card">
+        <div class="card-heading">
+          <div><h3>Raw material check</h3><p>Closing stock after purchase and production</p></div>
+          <span class="stock-icon">🌾</span>
+        </div>
+        <div class="stock-list">
+          <div class="stock-row"><span><i class="stock-dot dot-flour"></i>Flour</span><strong>120 kg</strong><span class="stock-tag tag-good">Ready</span></div>
+          <div class="stock-row"><span><i class="stock-dot dot-oil"></i>Oil</span><strong>19.5 L</strong><span class="stock-tag tag-watch">+5% used</span></div>
+          <div class="stock-row"><span><i class="stock-dot dot-spice"></i>Spice mix</span><strong>3.8 kg</strong><span class="stock-tag tag-good">Ready</span></div>
+          <div class="stock-row"><span><i class="stock-dot dot-pouch"></i>Pouches</span><strong>306 pcs</strong><span class="stock-tag tag-good">Ready</span></div>
+          <div class="stock-row"><span><i class="stock-dot dot-carton"></i>Cartons</span><strong>21 pcs</strong><span class="stock-tag tag-good">Ready</span></div>
+        </div>
+        <div class="chart-takeaway stock-takeaway"><span class="takeaway-mark">!</span><span><strong>Keep an eye on oil:</strong> actual use was 10.5 L vs 10 L planned.</span></div>
+      </article>
+    </div>
+  </section>
+
+  <div class="dashboard-section-title workflow-heading">
+    <div>
+      <span class="section-kicker">THE ORDER JOURNEY</span>
+      <h2>One order, end to end</h2>
+    </div>
+    <span class="preview-caption">A preview of the workflow we're building</span>
+  </div>
+  <section class="workflow-strip" aria-label="Order workflow preview">
+    <div class="workflow-step step-done"><span class="workflow-icon">✓</span><span><strong>Order placed</strong><small>Retailer A · 150 packets</small></span></div>
+    <span class="workflow-connector connector-done"></span>
+    <div class="workflow-step step-done"><span class="workflow-icon">✓</span><span><strong>Approved</strong><small>Ready to invoice</small></span></div>
+    <span class="workflow-connector connector-done"></span>
+    <div class="workflow-step step-done"><span class="workflow-icon">✓</span><span><strong>GST invoice</strong><small>₹7,875 total</small></span></div>
+    <span class="workflow-connector connector-warn"></span>
+    <div class="workflow-step step-alert"><span class="workflow-icon">!</span><span><strong>Dispatch</strong><small>88 packets in stock</small></span></div>
+    <span class="workflow-connector"></span>
+    <div class="workflow-step step-wait"><span class="workflow-icon">₹</span><span><strong>Payment</strong><small>₹3,875 outstanding</small></span></div>
+  </section>
+
+  <section class="quest-panel" id="factory-quest">
+    <div class="quest-header">
+      <div>
+        <span class="quest-kicker">🎯 LEARN BY DOING</span>
+        <h2>The Factory Quest</h2>
+        <p>Three mini-missions. Explore the sample numbers, mark each one done, and collect XP.</p>
+      </div>
+      <div class="quest-score" aria-live="polite">
+        <span class="xp-star">★</span>
+        <span><strong id="questXp">0 XP</strong><small id="questCount">0 of 3 missions</small></span>
+      </div>
+    </div>
+    <div class="quest-progress" role="progressbar" aria-label="Factory Quest progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <span id="questProgressBar"></span>
+    </div>
+    <div class="quest-list">
+      <label class="quest-mission" for="missionYield">
+        <input id="missionYield" class="quest-checkbox" type="checkbox" data-mission="yield">
+        <span class="mission-icon mission-purple">📉</span>
+        <span class="mission-copy"><strong>Find the missing packets</strong><small>Compare 188 good packets to the 200-packet plan. What's the yield gap?</small></span>
+        <span class="mission-points">+50 XP</span>
+      </label>
+      <label class="quest-mission" for="missionOil">
+        <input id="missionOil" class="quest-checkbox" type="checkbox" data-mission="oil">
+        <span class="mission-icon mission-orange">🛢️</span>
+        <span class="mission-copy"><strong>Spot the extra oil</strong><small>Check actual 10.5 L against the planned 10 L. What changed?</small></span>
+        <span class="mission-points">+50 XP</span>
+      </label>
+      <label class="quest-mission" for="missionStock">
+        <input id="missionStock" class="quest-checkbox" type="checkbox" data-mission="stock">
+        <span class="mission-icon mission-green">🛡️</span>
+        <span class="mission-copy"><strong>Protect the next dispatch</strong><small>Order 2 needs 120 packets. Only 88 are available. Can it ship in full?</small></span>
+        <span class="mission-points">+50 XP</span>
+      </label>
+    </div>
+    <div class="quest-footer">
+      <p id="questMessage" aria-live="polite">Tip: this is a safe practice space — try to spot each variance before checking it off.</p>
+      <button id="resetQuest" class="quest-reset" type="button">Reset missions</button>
+    </div>
+    <noscript><p class="noscript-note">Enable JavaScript in your browser to use the interactive missions and charts.</p></noscript>
+  </section>
+
+  <section class="learning-lab" id="factory-lab" aria-labelledby="labTitle" data-player-id="{{ current_user.id }}">
+    <script type="application/json" id="factoryChallenges">{{ factory_challenges|tojson }}</script>
+    <div class="lab-heading">
+      <div>
+        <span class="lab-kicker">🧠 FACTORY LEARNING LAB · 30 MINI CHALLENGES</span>
+        <h2 id="labTitle">Practice the real-world decisions</h2>
+        <p>Try each answer, get a hint, and learn the calculation. These are sample exercises—not real business actions.</p>
+      </div>
+      <div class="lab-total"><strong id="labXp">0 XP</strong><span>out of 300 XP</span></div>
+    </div>
+    <div class="lab-progress-track" role="progressbar" aria-label="Learning Lab progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <span id="labProgressBar"></span>
+    </div>
+    <div class="lab-toolbar">
+      <label class="lab-filter">
+        <span>Topic</span>
+        <select id="labCategory" class="form-select form-select-sm" aria-label="Filter challenges by topic">
+          <option value="all">All topics</option>
+        </select>
+      </label>
+      <label class="lab-search">
+        <span>Find a challenge</span>
+        <input id="labSearch" class="form-control form-control-sm" type="search" placeholder="Search challenges…" autocomplete="off">
+      </label>
+      <div class="lab-toolbar-buttons">
+        <button id="nextChallenge" class="btn btn-primary btn-sm" type="button">Next unsolved</button>
+        <button id="resetLab" class="btn btn-outline-secondary btn-sm" type="button">Reset progress</button>
+      </div>
+    </div>
+    <div class="lab-summary">
+      <span id="labCount" aria-live="polite">Loading practice challenges…</span>
+      <span id="labMessage" aria-live="polite">10 XP for each correct answer. There is no penalty for a wrong try.</span>
+    </div>
+    <div id="labChallenges" class="lab-challenge-grid"></div>
+    <noscript><p class="noscript-note">Enable JavaScript to answer and save your practice challenges.</p></noscript>
+  </section>
+
+  <div class="dashboard-disclaimer">Demo preview only. These benchmark figures are for practice; they are not yet connected to live transactions or your SQLite records.</div>
+{% endblock %}
+
+{% block page_scripts %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/factory-overview.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/role-dashboard.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/factory-lab.js') }}" defer></script>
+{% endblock %}

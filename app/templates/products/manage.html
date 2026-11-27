@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block content %}
+  <section class="profile-hero">
+    <div class="profile-avatar"><i class="bi bi-box-seam" aria-hidden="true"></i></div>
+    <div class="profile-hero-copy">
+      <span class="profile-kicker">MASTER DATA</span>
+      <h2>Product catalog</h2>
+      <p>Add active products for order, production, inventory, and finance workflows.</p>
+    </div>
+  </section>
+
+  <div class="profile-layout">
+    <section class="profile-card">
+      <div class="profile-card-heading">
+        <span class="profile-card-icon profile-icon-purple"><i class="bi bi-plus-circle" aria-hidden="true"></i></span>
+        <div>
+          <h3>Add product</h3>
+          <p>Product records are shared across every workspace.</p>
+        </div>
+      </div>
+      <form method="post" class="profile-form">
+        {{ form.hidden_tag() }}
+        {% for field in (form.sku, form.name, form.pack_size, form.selling_price, form.gst_rate) %}
+          <div class="mb-3">
+            {{ field.label(class="form-label") }}
+            {{ field(class="form-control" + (" is-invalid" if field.errors else "")) }}
+            {% for error in field.errors %}
+              <div class="invalid-feedback">{{ error }}</div>
+            {% endfor %}
+          </div>
+        {% endfor %}
+        {{ form.submit(class="btn btn-primary btn-sm") }}
+      </form>
+    </section>
+
+    <section class="profile-card">
+      <div class="profile-card-heading">
+        <span class="profile-card-icon profile-icon-mint"><i class="bi bi-list-ul" aria-hidden="true"></i></span>
+        <div>
+          <h3>Saved products</h3>
+          <p>{{ products|length }} product(s) in the catalog.</p>
+        </div>
+      </div>
+      {% if products %}
+        <div class="workspace-table-wrap">
+          <table class="workspace-data-table">
+            <thead>
+              <tr><th scope="col">SKU</th><th scope="col">Product</th><th scope="col">Pack</th><th scope="col">Price</th><th scope="col">GST</th></tr>
+            </thead>
+            <tbody>
+              {% for product in products %}
+                <tr>
+                  <td>{{ product["sku"] }}</td>
+                  <td>{{ product["name"] }}</td>
+                  <td>{{ product["pack_size"] }}</td>
+                  <td>₹{{ "%.2f"|format(product["selling_price_paise"] / 100) }}</td>
+                  <td>{{ "%.2f"|format(product["gst_rate_basis_points"] / 100) }}%</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="workspace-empty-state">
+          <span><i class="bi bi-inboxes" aria-hidden="true"></i></span>
+          <strong>No products yet</strong>
+          <p>Add a product here; it will be available throughout the app.</p>
+        </div>
+      {% endif %}
+    </section>
+  </div>
+{% endblock %}

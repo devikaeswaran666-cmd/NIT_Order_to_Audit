@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block content %}
+  <section class="profile-hero">
+    <div class="profile-avatar">{{ current_user.display_name[:1] }}</div>
+    <div class="profile-hero-copy">
+      <span class="profile-kicker">YOUR ACCOUNT</span>
+      <h2>{{ current_user.display_name }}</h2>
+      <p>{{ role_labels.get(user_record["role"], user_record["role"]) }} · {{ user_record["username"] }}</p>
+    </div>
+    <span class="account-status"><i></i> {{ "Active" if user_record["active"] else "Inactive" }}</span>
+  </section>
+
+  <div class="profile-layout">
+    <section class="profile-card">
+      <div class="profile-card-heading">
+        <span class="profile-card-icon profile-icon-purple">◎</span>
+        <div>
+          <h3>Profile details</h3>
+          <p>Update how your name appears around the workspace.</p>
+        </div>
+      </div>
+      <div class="profile-facts">
+        <div><span>Username</span><strong>{{ user_record["username"] }}</strong></div>
+        <div><span>Your role</span><strong>{{ role_labels.get(user_record["role"], user_record["role"]) }}</strong></div>
+        <div><span>Account status</span><strong>{{ "Active" if user_record["active"] else "Inactive" }}</strong></div>
+        <div><span>Member since</span><strong>{{ user_record["created_at"][:10] }}</strong></div>
+      </div>
+      <form method="post" action="{{ url_for('users.update_profile_details') }}" class="profile-form">
+        {{ details_form.hidden_tag() }}
+        <div class="mb-3">
+          {{ details_form.display_name.label(class="form-label") }}
+          {{ details_form.display_name(class="form-control" + (" is-invalid" if details_form.display_name.errors else ""), maxlength="80") }}
+          {% for error in details_form.display_name.errors %}
+            <div class="invalid-feedback">{{ error }}</div>
+          {% endfor %}
+          <div class="form-text">Your sign-in username and role are managed by the system.</div>
+        </div>
+        {{ details_form.submit(class="btn btn-primary btn-sm") }}
+      </form>
+    </section>
+
+    <section class="profile-card password-card">
+      <div class="profile-card-heading">
+        <span class="profile-card-icon profile-icon-mint">⌑</span>
+        <div>
+          <h3>Change password</h3>
+          <p>Choose a new password with at least 12 characters.</p>
+        </div>
+      </div>
+      <form method="post" action="{{ url_for('users.update_password') }}" class="profile-form password-form">
+        {{ password_form.hidden_tag() }}
+        <div class="mb-3">
+          {{ password_form.current_password.label(class="form-label") }}
+          {{ password_form.current_password(class="form-control" + (" is-invalid" if password_form.current_password.errors else "")) }}
+          {% for error in password_form.current_password.errors %}
+            <div class="invalid-feedback">{{ error }}</div>
+          {% endfor %}
+        </div>
+        <div class="mb-3">
+          {{ password_form.new_password.label(class="form-label") }}
+          {{ password_form.new_password(class="form-control" + (" is-invalid" if password_form.new_password.errors else "")) }}
+          {% for error in password_form.new_password.errors %}
+            <div class="invalid-feedback">{{ error }}</div>
+          {% endfor %}
+        </div>
+        <div class="mb-4">
+          {{ password_form.confirm_password.label(class="form-label") }}
+          {{ password_form.confirm_password(class="form-control" + (" is-invalid" if password_form.confirm_password.errors else "")) }}
+          {% for error in password_form.confirm_password.errors %}
+            <div class="invalid-feedback">{{ error }}</div>
+          {% endfor %}
+        </div>
+        {{ password_form.submit(class="btn btn-outline-primary btn-sm") }}
+      </form>
+      <div class="password-note">We never display or store your password as readable text.</div>
+    </section>
+  </div>
+  <div class="profile-audit-note"><span>✓</span> Profile and password changes are recorded in the system audit trail.</div>
+{% endblock %}

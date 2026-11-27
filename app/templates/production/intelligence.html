@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="production-intelligence" id="productionIntelligence">
+  <header class="production-hero">
+    <div>
+      <span class="production-kicker"><i class="bi bi-gear-wide-connected" aria-hidden="true"></i> PRODUCTION INTELLIGENCE · REAL BATCH DATA</span>
+      <h2>Make each batch more intentional.</h2>
+      <p>Simulate recipe requirements, compare production options, learn from completed batches, and keep recipe changes reviewable.</p>
+    </div>
+    <span class="production-live-badge"><i class="bi bi-database-check" aria-hidden="true"></i> LIVE SQLITE RECORDS</span>
+  </header>
+
+  {% if not workspace.products or not workspace.materials %}
+    <aside class="production-setup-note" role="status">
+      <i class="bi bi-info-circle" aria-hidden="true"></i>
+      <div>
+        <strong>Production master data is not ready yet.</strong>
+        <p>There are {{ workspace.products|length }} active product(s) and {{ workspace.materials|length }} active raw material(s). Add real products, raw materials, BOM entries, and stock-ledger receipts before running simulations or recording batches. No sample production data was inserted.</p>
+      </div>
+    </aside>
+  {% endif %}
+
+  <nav class="production-jump-nav" aria-label="Production intelligence sections">
+    <a href="#bomSimulator"><i class="bi bi-calculator" aria-hidden="true"></i> BOM simulator</a>
+    <a href="#decisionLab"><i class="bi bi-beaker" aria-hidden="true"></i> Decision lab</a>
+    <a href="#yieldLearning"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i> Yield learning</a>
+    <a href="#bomEvolution"><i class="bi bi-diagram-3" aria-hidden="true"></i> BOM evolution</a>
+    <a href="#consumptionFingerprint"><i class="bi bi-fingerprint" aria-hidden="true"></i> Batch fingerprint</a>
+    <a href="#wasteIntelligence"><i class="bi bi-recycle" aria-hidden="true"></i> Waste reasons</a>
+    {% if can_record_runs %}<a href="#recordProduction"><i class="bi bi-plus-circle" aria-hidden="true"></i> Record production</a>{% endif %}
+  </nav>
+
+  <section class="production-feature-grid">
+    <article class="production-panel" id="bomSimulator" tabindex="-1">
+      <div class="production-panel-heading">
+        <span class="production-panel-icon"><i class="bi bi-calculator" aria-hidden="true"></i></span>
+        <div><h3>BOM what-if simulator</h3><p>Scale the active recipe and check ledger material balances before production.</p></div>
+      </div>
+      <form class="production-form" id="bomSimulationForm">
+        <label for="simulationProduct">Product</label>
+        <select class="form-select" id="simulationProduct" name="product_id" required {% if not workspace.products %}disabled{% endif %}>
+          <option value="">Choose a product</option>
+          {% for product in workspace.products %}<option value="{{ product.id }}">{{ product.name }} · {{ product.pack_size }}</option>{% endfor %}
+        </select>
+        <label for="simulationPackets">Target good packets</label>
+        <input class="form-control" id="simulationPackets" name="target_packets" type="number" min="1" max="1000000" step="1" required {% if not workspace.products %}disabled{% endif %}>
+        <button class="btn production-primary-button" type="submit" {% if not workspace.products %}disabled{% endif %}><i class="bi bi-calculator" aria-hidden="true"></i> Simulate material and cost</button>
+      </form>
+      <div class="production-result" id="bomSimulationResult" role="status" aria-live="polite" hidden></div>
+    </article>
+
+    <article class="production-panel" id="decisionLab" tabindex="-1">
+      <div class="production-panel-heading">
+        <span class="production-panel-icon icon-cyan"><i class="bi bi-beaker" aria-hidden="true"></i></span>
+        <div><h3>Production decision laboratory</h3><p>Compare 2–4 quantities using the active BOM and recent yield/cost history.</p></div>
+      </div>
+      <form class="production-form" id="decisionLabForm">
+        <label for="decisionProduct">Product</label>
+        <select class="form-select" id="decisionProduct" required {% if not workspace.products %}disabled{% endif %}>
+          <option value="">Choose a product</option>
+          {% for product in workspace.products %}<option value="{{ product.id }}">{{ product.name }} · {{ product.pack_size }}</option>{% endfor %}
+        </select>
+        <div class="decision-scenario-list">
+          {% for index in range(1, 4) %}
+            <div class="decision-scenario-row">
+              <label for="scenarioName{{ index }}">Plan {{ index }} name</label>
+              <input class="form-control" id="scenarioName{{ index }}" value="{{ ['Small run', 'Standard run', 'Large run'][index - 1] }}" maxlength="40" {% if index > 2 %}data-optional-scenario{% endif %}>
+              <label for="scenarioPackets{{ index }}">Planned packets</label>
+              <input class="form-control" id="scenarioPackets{{ index }}" type="number" min="1" max="1000000" step="1" {% if index > 2 %}data-optional-scenario{% endif %}>
+            </div>
+          {% endfor %}
+        </div>
+        <button class="btn production-primary-button" type="submit" {% if not workspace.products %}disabled{% endif %}><i class="bi bi-intersect" aria-hidden="true"></i> Compare production plans</button>
+      </form>
+      <div class="production-result" id="decisionLabResult" role="status" aria-live="polite" hidden></div>
+    </article>
+  </section>
+
+  <section class="production-panel yield-learning-panel" id="yieldLearning" tabindex="-1">
+    <div class="production-panel-heading">
+      <span class="production-panel-icon icon-teal"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></span>
+      <div><h3>Yield learning engine</h3><p>Rule-based summaries from the latest saved production batches. This is descriptive analysis, not machine learning.</p></div>
+    </div>
+    {% if workspace.yield_learning %}
+      <div class="yield-learning-grid">
+        {% for item in workspace.yield_learning %}
+          <article class="yield-learning-card">
+            <div class="yield-card-heading"><strong>{{ item.product }}</strong><span>{{ item.batch_count }} batch{% if item.batch_count != 1 %}es{% endif %}</span></div>
+            <div class="yield-card-value">{{ item.yield_percent }}<small>% yield</small></div>
+            <div class="yield-progress-track" role="img" aria-label="{{ item.yield_percent }} percent yield"><span style="width: {{ [item.yield_percent, 100]|min }}%"></span></div>
+            <div class="yield-card-stats"><span>Planned <strong>{{ "{:,}".format(item.planned_packets) }}</strong></span><span>Good <strong>{{ "{:,}".format(item.good_packets) }}</strong></span><span>Damaged <strong>{{ "{:,}".format(item.damaged_packets) }}</strong></span></div>
+            <p>Average good output: {{ item.average_good_per_batch }} packets/batch · damaged-to-plan: {{ item.damage_percent }}%</p>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="production-empty"><i class="bi bi-inbox" aria-hidden="true"></i><span>No completed production runs are recorded. Yield patterns appear after real batches are saved.</span></div>
+    {% endif %}
+  </section>
+
+  <section class="production-feature-grid">
+    <article class="production-panel" id="consumptionFingerprint" tabindex="-1">
+      <div class="production-panel-heading">
+        <span class="production-panel-icon icon-pink"><i class="bi bi-fingerprint" aria-hidden="true"></i></span>
+        <div><h3>Consumption fingerprint</h3><p>Batch-specific planned-versus-actual material profile and yield variance.</p></div>
+      </div>
+      {% if workspace.runs %}
+        <form class="production-form fingerprint-select" method="get" action="{{ url_for('production.intelligence') }}#consumptionFingerprint">
+          <label for="fingerprintRun">Production batch</label>
+          <select class="form-select" id="fingerprintRun" name="run">
+            {% for run in workspace.runs %}
+              <option value="{{ run.id }}" {% if workspace.selected_run and workspace.selected_run.id == run.id %}selected{% endif %}>{{ run.run_number }} · {{ run.product }} · {{ run.produced_at }}</option>
+            {% endfor %}
+          </select>
+          <button class="btn production-secondary-button" type="submit">View batch</button>
+        </form>
+        {% if workspace.selected_run %}
+          <div class="fingerprint-summary">
+            <div><small>Batch fingerprint</small><strong>{{ workspace.selected_run.fingerprint }}</strong></div>
+            <div><small>Good output</small><strong>{{ "{:,}".format(workspace.selected_run.good_packets) }} / {{ "{:,}".format(workspace.selected_run.planned_packets) }}</strong></div>
+            <div><small>Yield variance</small><strong class="{% if workspace.selected_run.yield_percent < 100 %}variance-warning{% else %}variance-good{% endif %}">{{ workspace.selected_run.yield_percent - 100 }}%</strong></div>
+          </div>
+          {% if workspace.selected_run.materials %}
+            <div class="fingerprint-materials">
+              {% for item in workspace.selected_run.materials %}
+                <div class="fingerprint-material">
+                  <div class="fingerprint-material-heading"><strong>{{ item.name }}</strong><span>{{ item.variance_percent if item.variance_percent is not none else "—" }}% variance</span></div>
+                  <div class="fingerprint-bar-track" role="img" aria-label="{{ item.name }} actual consumption is {{ item.fingerprint_ratio }} percent of plan">
+                    <span class="{% if item.variance_milliunits > 0 %}over-plan{% elif item.variance_milliunits < 0 %}under-plan{% else %}on-plan{% endif %}" style="width: {{ [item.fingerprint_ratio, 200]|min / 2 }}%"></span>
+                  </div>
+                  <small>Planned {{ item.planned }} · Actual {{ item.actual }} · Variance {{ item.variance }}</small>
+                </div>
+              {% endfor %}
+            </div>
+          {% else %}
+            <div class="production-empty compact-empty">This batch has no saved material-consumption rows.</div>
+          {% endif %}
+          <p class="production-method-note">Recorded by {{ workspace.selected_run.supervisor }} · {{ workspace.selected_run.produced_at }}{% if workspace.selected_run.bom_version %} · Recipe v{{ workspace.selected_run.bom_version }}{% endif %} · Actual material cost uses the unit costs saved with this batch.</p>
+        {% endif %}
+      {% else %}
+        <div class="production-empty"><i class="bi bi-inbox" aria-hidden="true"></i><span>No batch fingerprint is available until a real production run is recorded.</span></div>
+      {% endif %}
+    </article>
+
+    <article class="production-panel" id="wasteIntelligence" tabindex="-1">
+      <div class="production-panel-heading">
+        <span class="production-panel-icon icon-gold"><i class="bi bi-recycle" aria-hidden="true"></i></span>
+        <div><h3>Waste reason intelligence</h3><p>Track recorded loss reasons and surface repeated causes by entry count and quantity.</p></div>
+      </div>
+      {% if can_record_runs and workspace.runs %}
+        <form class="production-form waste-entry-form" id="wasteEntryForm">
+          <label for="wasteRun">Batch</label>
+          <select class="form-select" name="production_run_id" id="wasteRun" required>
+            {% for run in workspace.runs %}<option value="{{ run.id }}">{{ run.run_number }} · {{ run.product }}</option>{% endfor %}
+          </select>
+          <label for="wasteMaterial">Related material (optional)</label>
+          <select class="form-select" name="raw_material_id" id="wasteMaterial">
+            <option value="">Not material-specific</option>
+            {% for item in workspace.materials %}<option value="{{ item.id }}">{{ item.name }}</option>{% endfor %}
+          </select>
+          <label for="wasteReason">Reason</label>
+          <select class="form-select" name="reason_code" id="wasteReason" required>
+            {% for reason in workspace.waste_reasons %}<option value="{{ reason.code }}">{{ reason.label }}</option>{% endfor %}
+          </select>
+          <label for="wasteQuantity">Quantity (optional, in material unit)</label>
+          <input class="form-control" type="number" name="quantity" id="wasteQuantity" min="0" step="0.001" value="0">
+          <label for="wasteNotes">Notes</label>
+          <textarea class="form-control" name="notes" id="wasteNotes" maxlength="500" rows="2"></textarea>
+          <button class="btn production-primary-button" type="submit"><i class="bi bi-clipboard-plus" aria-hidden="true"></i> Record waste reason</button>
+        </form>
+        <div class="production-feedback" id="wasteEntryFeedback" role="status" aria-live="polite"></div>
+      {% elif not can_record_runs and read_only %}
+        <p class="read-only-production-note"><i class="bi bi-shield-lock" aria-hidden="true"></i> Read-only auditor view. Waste entries cannot be changed here.</p>
+      {% endif %}
+      {% if workspace.waste_intelligence %}
+        <div class="waste-reason-list">
+          {% for item in workspace.waste_intelligence %}
+            <div class="waste-reason-row">
+              <span class="waste-reason-mark"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></span>
+              <span class="waste-reason-copy"><strong>{{ item.reason }}</strong><small>{{ item.batch_count }} batches · {{ item.entry_count }} recorded event{% if item.entry_count != 1 %}s{% endif %}</small></span>
+              {% if item.quantity_milliunits and item.unit %}<strong class="waste-quantity">{{ item.quantity_milliunits / 1000 }} {{ item.unit }}</strong>{% elif item.quantity_milliunits %}<strong class="waste-quantity">{{ item.quantity_milliunits / 1000 }} units</strong>{% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="production-empty"><i class="bi bi-check2-circle" aria-hidden="true"></i><span>No waste-reason events have been recorded yet.</span></div>
+      {% endif %}
+    </article>
+  </section>
+
+  <section class="production-feature-grid">
+    {% if can_record_runs %}
+      <article class="production-panel production-run-panel" id="recordProduction" tabindex="-1">
+        <div class="production-panel-heading">
+          <span class="production-panel-icon icon-teal"><i class="bi bi-plus-circle" aria-hidden="true"></i></span>
+          <div><h3>Record actual production</h3><p>Save a real batch, issue actual consumed quantities from the raw-material ledger, and add good packets to finished stock atomically.</p></div>
+        </div>
+        <form class="production-form" id="productionRunForm">
+          <label for="runProduct">Product and active recipe</label>
+          <select class="form-select" id="runProduct" name="product_id" required {% if not workspace.products %}disabled{% endif %}>
+            <option value="">Choose a product</option>
+            {% for product in workspace.products %}<option value="{{ product.id }}">{{ product.name }} · {{ product.pack_size }}</option>{% endfor %}
+          </select>
+          <div class="production-form-two">
+            <div><label for="runExpected">Expected good packets</label><input class="form-control" id="runExpected" type="number" min="1" max="1000000" step="1" required disabled></div>
+            <div><label for="runGood">Actual good packets</label><input class="form-control" id="runGood" type="number" min="0" max="1000000" step="1" required disabled></div>
+            <div><label for="runDamaged">Damaged packets</label><input class="form-control" id="runDamaged" type="number" min="0" max="1000000" step="1" value="0" required disabled></div>
+            <div><label for="runLabour">Labour cost (₹)</label><input class="form-control" id="runLabour" type="number" min="0" step="0.01" value="0" required disabled></div>
+            <div><label for="runUtilities">Gas and power (₹)</label><input class="form-control" id="runUtilities" type="number" min="0" step="0.01" value="0" required disabled></div>
+          </div>
+          <div class="actual-material-inputs" id="actualMaterialInputs">
+            <div class="production-empty">Choose a product with an active BOM to enter actual consumption.</div>
+          </div>
+          <button class="btn production-primary-button" type="submit" {% if not workspace.products %}disabled{% endif %}><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Save production run and update stock</button>
+        </form>
+        <div class="production-feedback" id="productionRunFeedback" role="status" aria-live="polite"></div>
+        <p class="production-method-note">The database ledger rejects any material issue that would make stock negative. This form records a production transaction, unlike the forecast-only simulators.</p>
+      </article>
+    {% endif %}
+
+    <article class="production-panel" id="bomEvolution" tabindex="-1">
+      <div class="production-panel-heading">
+        <span class="production-panel-icon icon-cyan"><i class="bi bi-diagram-3" aria-hidden="true"></i></span>
+        <div><h3>BOM evolution tracker</h3><p>Recipe versions are costed at current material prices when drafted. Only a separate authorized reviewer can approve a version.</p></div>
+      </div>
+      {% if can_manage_bom and workspace.products and workspace.materials %}
+        <form class="production-form" id="bomVersionForm">
+          <label for="versionProduct">Product</label>
+          <select class="form-select" id="versionProduct" required>
+            <option value="">Choose a product</option>
+            {% for product in workspace.products %}<option value="{{ product.id }}">{{ product.name }} · {{ product.pack_size }}</option>{% endfor %}
+          </select>
+          <label for="versionExpected">Expected good packets per recipe batch</label>
+          <input class="form-control" id="versionExpected" type="number" min="1" max="1000000" step="1" value="200" required>
+          <div class="bom-version-material-list" id="bomVersionMaterialList"></div>
+          <button class="btn production-secondary-button" id="addBomMaterialRow" type="button"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add recipe material</button>
+          <label for="versionNotes">Change notes</label>
+          <textarea class="form-control" id="versionNotes" maxlength="500" rows="2"></textarea>
+          <button class="btn production-primary-button" type="submit"><i class="bi bi-file-earmark-plus" aria-hidden="true"></i> Submit draft for independent review</button>
+        </form>
+        <div class="production-feedback" id="bomVersionFeedback" role="status" aria-live="polite"></div>
+      {% endif %}
+
+      {% if workspace.bom_versions %}
+        <div class="bom-version-list">
+          {% for version in workspace.bom_versions %}
+            <article class="bom-version-card">
+              <div class="bom-version-heading">
+                <div><strong>{{ version.product }} · v{{ version.version_number }}</strong><small>{{ version.material_count }} materials · draft by {{ version.creator }} · {{ version.created_at }}</small></div>
+                <span class="bom-status status-{{ version.status }}">{{ version.status|title }}</span>
+              </div>
+              <div class="bom-version-meta"><span>Expected {{ "{:,}".format(version.expected_good_packets) }} good packets</span><strong>Recipe material estimate {{ "₹{:,.2f}".format(version.cost_per_packet_paise / 100) }}/packet</strong></div>
+              {% if version.notes %}<p>{{ version.notes }}</p>{% endif %}
+              {% if version.reviewer %}<small class="bom-review-note">Reviewed by {{ version.reviewer }} · {{ version.review_note or version.status|title }}</small>{% endif %}
+              {% if can_review_bom and version.status == "draft" and version.creator != current_user.display_name %}
+                <div class="bom-review-actions">
+                  <button class="btn production-approve-button" type="button" data-review-version="{{ version.id }}" data-decision="approve">Approve and activate</button>
+                  <button class="btn production-reject-button" type="button" data-review-version="{{ version.id }}" data-decision="reject">Reject</button>
+                </div>
+              {% elif can_review_bom and version.status == "draft" %}
+                <small class="bom-review-note">You created this draft; another authorized reviewer must review it.</small>
+              {% endif %}
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="production-empty"><i class="bi bi-inbox" aria-hidden="true"></i><span>No versioned recipe changes have been submitted yet. Existing legacy BOM rows remain usable as the current recipe until a version is approved.</span></div>
+      {% endif %}
+    </article>
+  </section>
+
+  <p class="production-method-note production-disclaimer"><i class="bi bi-info-circle" aria-hidden="true"></i> Simulations and scenario comparisons are estimates, not production orders. Decision-lab yield and labour/utility baselines use up to 100 recent saved batches for that product. Without history, output assumes 100% yield and zero damage; labour and utilities default to zero. Cost estimates use the active recipe and current material prices.</p>
+</section>
+
+<script id="productionBomCatalog" type="application/json">{{ workspace.bom_catalog|tojson }}</script>
+<script id="productionMaterialCatalog" type="application/json">{{ workspace.materials|tojson }}</script>
+<input type="hidden" id="productionApiUrl" value="{{ url_for('production.bom_simulation') }}">
+<input type="hidden" id="decisionLabApiUrl" value="{{ url_for('production.decision_lab') }}">
+<input type="hidden" id="productionRunApiUrl" value="{{ url_for('production.create_run') }}">
+<input type="hidden" id="wasteReasonApiUrl" value="{{ url_for('production.add_waste_reason') }}">
+<input type="hidden" id="bomVersionApiUrl" value="{{ url_for('production.add_bom_version') }}">
+<input type="hidden" id="bomReviewApiUrlTemplate" value="{{ url_for('production.review_version', version_id=0) }}">
+{% endblock %}
+
+{% block page_scripts %}
+  <script src="{{ url_for('static', filename='js/production-intelligence.js') }}" defer></script>
+{% endblock %}

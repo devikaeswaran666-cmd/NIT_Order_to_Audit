@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="order-intelligence" id="orderIntelligence" data-vault-user-id="{{ vault_user_id }}" data-gst-state="{{ gst_state }}">
+  <header class="order-intelligence-hero">
+    <div>
+      <span class="order-intelligence-kicker"><i class="bi bi-stars" aria-hidden="true"></i> ORDER INTELLIGENCE · DECISION SUPPORT</span>
+      <h2>Promise with confidence.</h2>
+      <p>Check ledger stock, active order commitments, and dated production plans before setting a customer expectation.</p>
+    </div>
+    <span class="intelligence-live-badge"><i class="bi bi-database-check" aria-hidden="true"></i> LIVE SQLITE INPUTS</span>
+  </header>
+
+  {% if not workspace.products or not workspace.customers %}
+    <aside class="intelligence-setup-note" role="status">
+      <i class="bi bi-info-circle" aria-hidden="true"></i>
+      <div>
+        <strong>Catalog setup is needed before order promises can be calculated.</strong>
+        <p>
+          This database currently has {{ workspace.products|length }} active product(s) and
+          {{ workspace.customers|length }} customer(s). Add real products, customers, and BOM records
+          through the master-data workflows before using simulations or the offline order vault.
+          No benchmark records were inserted automatically.
+        </p>
+      </div>
+    </aside>
+  {% endif %}
+
+  <div class="order-intelligence-grid">
+    <article class="order-intelligence-panel">
+      <div class="order-panel-heading">
+        <span class="order-panel-icon"><i class="bi bi-calendar2-check" aria-hidden="true"></i></span>
+        <div>
+          <h3>Smart order promise</h3>
+          <p>Subtract open order commitments before counting stock or planned output.</p>
+        </div>
+      </div>
+      <form class="intelligence-form" id="orderImpactForm">
+        <label for="impactCustomer">Customer</label>
+        <select class="form-select" name="customer_id" id="impactCustomer" required {% if not workspace.customers %}disabled{% endif %}>
+          <option value="">Choose a customer</option>
+          {% for customer in workspace.customers %}
+            <option value="{{ customer.id }}">{{ customer.name }} · {{ customer.state }}</option>
+          {% endfor %}
+        </select>
+
+        <label for="impactProduct">Product</label>
+        <select class="form-select" name="product_id" id="impactProduct" required {% if not workspace.products %}disabled{% endif %}>
+          <option value="">Choose a product</option>
+          {% for product in workspace.products %}
+            <option value="{{ product.id }}" data-bom="{{ product.bom_material_count }}">{{ product.name }} · {{ product.pack_size }}</option>
+          {% endfor %}
+        </select>
+
+        <div class="intelligence-form-row">
+          <div>
+            <label for="impactQuantity">Order quantity · packets</label>
+            <input class="form-control" type="number" name="quantity_packets" id="impactQuantity" min="1" max="1000000" step="1" required {% if not workspace.products or not workspace.customers %}disabled{% endif %}>
+          </div>
+          <div>
+            <label for="impactDate">Requested by</label>
+            <input class="form-control" type="date" name="requested_by" id="impactDate" min="{{ workspace.today }}" value="{{ workspace.today }}" required {% if not workspace.products or not workspace.customers %}disabled{% endif %}>
+          </div>
+        </div>
+        <button class="btn btn-primary intelligence-submit" type="submit" {% if not workspace.products or not workspace.customers %}disabled{% endif %}>
+          <i class="bi bi-calculator" aria-hidden="true"></i> Calculate order impact
+        </button>
+      </form>
+      <div class="intelligence-result" id="orderImpactResult" role="status" aria-live="polite" hidden></div>
+    </article>
+
+    <article class="order-intelligence-panel">
+      <div class="order-panel-heading">
+        <span class="order-panel-icon order-panel-icon-cyan"><i class="bi bi-intersect" aria-hidden="true"></i></span>
+        <div>
+          <h3>Order conflict detector</h3>
+          <p>Open demand compared with ledger stock and dated plans.</p>
+        </div>
+        <span class="order-conflict-count">{{ workspace.conflicts|length }}</span>
+      </div>
+      {% if workspace.conflicts %}
+        <div class="order-conflict-list">
+          {% for conflict in workspace.conflicts %}
+            <div class="order-conflict-item{% if conflict.competing %} competing{% endif %}">
+              <div class="order-conflict-title">
+                <strong>{{ conflict.product }}</strong>
+                <span>{% if conflict.competing %}{{ conflict.order_count }} orders competing{% else %}Demand exceeds supply{% endif %}</span>
+              </div>
+              <div class="order-conflict-numbers">
+                <span>Demand <strong>{{ "{:,}".format(conflict.demand_packets) }}</strong></span>
+                <span>Stock <strong>{{ "{:,}".format(conflict.stock_packets) }}</strong></span>
+                <span>Planned <strong>{{ "{:,}".format(conflict.planned_packets) }}</strong></span>
+                <span>Short <strong>{{ "{:,}".format(conflict.shortage_packets) }}</strong></span>
+              </div>
+              <small>Orders: {{ conflict.orders|join(", ") }}</small>
+              {% if conflict.ambiguous_dispatch_orders %}
+                <small class="conflict-caveat">
+                  {{ conflict.ambiguous_dispatch_orders }} multi-product order(s) have order-level dispatch records that cannot be assigned precisely. Their full product quantities are conservatively counted as still open.
+                </small>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="intelligence-empty">
+          <i class="bi bi-check2-circle" aria-hidden="true"></i>
+          <span>No open order backlog currently exceeds ledger stock plus planned production.</span>
+        </div>
+      {% endif %}
+    </article>
+  </div>
+
+  <div class="order-intelligence-grid order-intelligence-grid-secondary">
+    {% if current_user.role == "salesman" %}
+      <article class="order-intelligence-panel offline-vault-panel" id="offlineOrderVault">
+        <div class="order-panel-heading">
+          <span class="order-panel-icon order-panel-icon-teal"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i></span>
+          <div>
+            <h3>Offline order vault</h3>
+            <p>Queue orders on this device. They sync when this workspace is online again.</p>
+          </div>
+          <span class="vault-connection" id="vaultConnection"><i class="bi bi-circle-fill" aria-hidden="true"></i> Checking</span>
+        </div>
+        {% if workspace.customers and workspace.products %}
+          <form class="intelligence-form" id="offlineOrderForm">
+            <label for="vaultCustomer">Customer</label>
+            <select class="form-select" name="customer_id" id="vaultCustomer" required>
+              <option value="">Choose a customer</option>
+              {% for customer in workspace.customers %}
+                <option value="{{ customer.id }}">{{ customer.name }} · {{ customer.state }}</option>
+              {% endfor %}
+            </select>
+            <label for="vaultProduct">Product</label>
+            <select class="form-select" name="product_id" id="vaultProduct" required>
+              <option value="">Choose a product</option>
+              {% for product in workspace.products %}
+                <option value="{{ product.id }}">{{ product.name }} · {{ product.pack_size }}</option>
+              {% endfor %}
+            </select>
+            <div class="intelligence-form-row">
+              <div>
+                <label for="vaultQuantity">Quantity · packets</label>
+                <input class="form-control" type="number" name="quantity_packets" id="vaultQuantity" min="1" max="1000000" step="1" required>
+              </div>
+              <div>
+                <label for="vaultRequestedBy">Requested by</label>
+                <input class="form-control" type="date" name="requested_by" id="vaultRequestedBy" min="{{ workspace.today }}" value="{{ workspace.today }}" required>
+              </div>
+            </div>
+            <button class="btn btn-primary intelligence-submit" type="submit">
+              <i class="bi bi-archive" aria-hidden="true"></i> Save order to this device
+            </button>
+          </form>
+          <div class="vault-feedback" id="vaultFeedback" role="status" aria-live="polite"></div>
+          <div class="vault-order-list" id="vaultOrderList"></div>
+          <button class="btn btn-outline-primary vault-sync-button" id="syncVaultOrders" type="button">
+            <i class="bi bi-arrow-repeat" aria-hidden="true"></i> Sync saved orders now
+          </button>
+          <p class="role-data-note">Orders are saved in this browser’s local storage and remain in the verification queue after syncing. Browser storage is device-specific; use a device you control.</p>
+        {% else %}
+          <div class="intelligence-empty">
+            <i class="bi bi-database-exclamation" aria-hidden="true"></i>
+            <span>Create at least one real customer and product before saving offline orders.</span>
+          </div>
+        {% endif %}
+      </article>
+    {% endif %}
+
+    {% if can_manage_plans %}
+      <article class="order-intelligence-panel">
+        <div class="order-panel-heading">
+          <span class="order-panel-icon order-panel-icon-gold"><i class="bi bi-calendar2-plus" aria-hidden="true"></i></span>
+          <div>
+            <h3>Planned production supply</h3>
+            <p>Only future, active plans are counted by the promise engine.</p>
+          </div>
+        </div>
+        {% if workspace.products %}
+          <form class="intelligence-form production-plan-form" method="post" action="{{ url_for('orders.create_plan') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="planProduct">Product</label>
+            <select class="form-select" name="product_id" id="planProduct" required>
+              <option value="">Choose a product</option>
+              {% for product in workspace.products %}
+                <option value="{{ product.id }}">{{ product.name }} · {{ product.pack_size }}</option>
+              {% endfor %}
+            </select>
+            <div class="intelligence-form-row">
+              <div>
+                <label for="plannedPackets">Planned output · packets</label>
+                <input class="form-control" type="number" name="planned_packets" id="plannedPackets" min="1" max="1000000" step="1" required>
+              </div>
+              <div>
+                <label for="plannedFor">Production date</label>
+                <input class="form-control" type="date" name="planned_for" id="plannedFor" min="{{ workspace.today }}" value="{{ workspace.today }}" required>
+              </div>
+            </div>
+            <button class="btn btn-primary intelligence-submit" type="submit">
+              <i class="bi bi-calendar-check" aria-hidden="true"></i> Save production plan
+            </button>
+          </form>
+        {% else %}
+          <div class="intelligence-empty"><i class="bi bi-box-seam" aria-hidden="true"></i><span>Add a real active product before planning order supply.</span></div>
+        {% endif %}
+
+        {% if workspace.plans %}
+          <div class="planned-supply-list">
+            {% for plan in workspace.plans %}
+              <div class="planned-supply-item">
+                <span><strong>{{ plan.product }} · {{ "{:,}".format(plan.planned_packets) }} packets</strong><small>{{ plan.planned_for }} · planned by {{ plan.planner }}</small></span>
+                <form method="post" action="{{ url_for('orders.cancel_plan', plan_id=plan.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button class="btn btn-sm btn-outline-secondary" type="submit" aria-label="Cancel plan for {{ plan.product }} on {{ plan.planned_for }}">Cancel</button>
+                </form>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="role-data-note">No active future production plans are recorded.</p>
+        {% endif %}
+      </article>
+    {% endif %}
+  </div>
+
+  <p class="intelligence-method-note">
+    <i class="bi bi-info-circle" aria-hidden="true"></i>
+    Promise dates are deterministic estimates from current stock, open order quantities, and entered production plans. They are not machine-learning predictions and do not reserve inventory.
+  </p>
+  <input type="hidden" id="orderImpactUrl" value="{{ url_for('orders.impact') }}">
+  <input type="hidden" id="offlineOrderSyncUrl" value="{{ url_for('orders.sync_offline_vault') }}">
+</section>
+{% endblock %}
+
+{% block page_scripts %}
+  <script src="{{ url_for('static', filename='js/order-intelligence.js') }}" defer></script>
+{% endblock %}

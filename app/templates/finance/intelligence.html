@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="finance-intelligence" id="financeIntelligence">
+  <header class="finance-hero">
+    <div>
+      <span class="finance-kicker"><i class="bi bi-shield-check" aria-hidden="true"></i> FINANCE &amp; AUDIT INTELLIGENCE · REAL RECORDS</span>
+      <h2>Make every number traceable.</h2>
+      <p>Review saved production costs, customer balances, invoice consistency, supporting records, and audit-readiness signals without changing transactions.</p>
+    </div>
+    <span class="finance-live-badge"><i class="bi bi-database-check" aria-hidden="true"></i> READ-ONLY WORKSPACE</span>
+  </header>
+
+  <nav class="finance-jump-nav" aria-label="Finance and audit sections">
+    <a href="#costDna"><i class="bi bi-pie-chart" aria-hidden="true"></i> Cost DNA</a>
+    <a href="#creditRisk"><i class="bi bi-person-exclamation" aria-hidden="true"></i> Credit risk</a>
+    <a href="#invoiceDifferences"><i class="bi bi-receipt-cutoff" aria-hidden="true"></i> Invoice differences</a>
+    <a href="#auditEvidence"><i class="bi bi-folder2-open" aria-hidden="true"></i> Evidence vault</a>
+    <a href="#auditReadiness"><i class="bi bi-clipboard2-data" aria-hidden="true"></i> Readiness</a>
+    <a href="#transactionJourney"><i class="bi bi-signpost-split" aria-hidden="true"></i> Journey replay</a>
+  </nav>
+
+  <section class="finance-readiness-banner" aria-label="Month-end audit readiness">
+    <div class="readiness-score-orbit">
+      <span>{{ workspace.readiness.score }}</span><small>/ 100</small>
+    </div>
+    <div class="readiness-banner-copy">
+      <span class="finance-section-kicker">MONTH-END AUDIT READINESS · {{ workspace.readiness.month|upper }}</span>
+      <h3>{{ workspace.readiness.issue_count }} failing check(s) need attention</h3>
+      <p>{{ workspace.readiness.basis }}</p>
+    </div>
+    <a href="#auditReadiness" class="readiness-review-link">Review checklist <i class="bi bi-arrow-down-right" aria-hidden="true"></i></a>
+  </section>
+
+  <section class="finance-panel" id="costDna" tabindex="-1">
+    <div class="finance-panel-heading">
+      <span class="finance-panel-icon"><i class="bi bi-pie-chart" aria-hidden="true"></i></span>
+      <div><h3>Cost DNA analyzer</h3><p>Actual costs are calculated from saved batch consumption and recorded labour/utility amounts, weighted by good packets produced.</p></div>
+    </div>
+    {% if workspace.cost_dna.products %}
+      <div class="finance-cost-grid">
+        {% for product in workspace.cost_dna.products %}
+          <article class="finance-cost-card">
+            <div class="finance-cost-title"><div><strong>{{ product.product_name }}</strong><small>{{ product.batch_count }} saved batch(es) · weighted by {{ "{:,}".format(product.good_packets) }} good packets</small></div>
+              {% if product.cost_per_good_packet_paise is not none %}<span>{{ "₹{:,.2f}".format(product.cost_per_good_packet_paise / 100) }}<small> per good packet</small></span>{% else %}<span>Unavailable</span>{% endif %}
+            </div>
+            <div class="cost-dna-bar" role="img" aria-label="Ingredients and materials {{ product.ingredient_cost_paise }} paise, packaging {{ product.packaging_cost_paise }} paise, labour {{ product.labour_cost_paise }} paise, energy {{ product.utilities_cost_paise }} paise">
+              {% set total = product.total_cost_paise or 1 %}
+              <span class="dna-ingredients" style="width: {{ product.ingredient_cost_paise * 100 / total }}%"></span>
+              <span class="dna-packaging" style="width: {{ product.packaging_cost_paise * 100 / total }}%"></span>
+              <span class="dna-labour" style="width: {{ product.labour_cost_paise * 100 / total }}%"></span>
+              <span class="dna-energy" style="width: {{ product.utilities_cost_paise * 100 / total }}%"></span>
+            </div>
+            <div class="finance-cost-breakdown">
+              <span><i class="dna-dot dna-dot-ingredients"></i>Ingredients/materials <strong>₹{{ "{:,.2f}".format(product.ingredient_cost_paise / 100) }}</strong></span>
+              <span><i class="dna-dot dna-dot-packaging"></i>Packaging <strong>₹{{ "{:,.2f}".format(product.packaging_cost_paise / 100) }}</strong></span>
+              <span><i class="dna-dot dna-dot-labour"></i>Labour <strong>₹{{ "{:,.2f}".format(product.labour_cost_paise / 100) }}</strong></span>
+              <span><i class="dna-dot dna-dot-energy"></i>Gas and power <strong>₹{{ "{:,.2f}".format(product.utilities_cost_paise / 100) }}</strong></span>
+            </div>
+            <small class="finance-caveat">Overheads are not separately recorded in the current schema; they are excluded, not estimated as zero-cost business overhead.</small>
+          </article>
+        {% endfor %}
+      </div>
+      <div class="finance-table-wrap">
+        <table class="finance-table">
+          <thead><tr><th>Batch</th><th>Product</th><th>Good output</th><th>Material</th><th>Labour</th><th>Energy</th><th>Total</th><th>Per good packet</th></tr></thead>
+          <tbody>{% for run in workspace.cost_dna.runs %}
+            <tr><td><strong>{{ run.run_number }}</strong><small>{{ run.produced_at[:16]|replace("T", " ") }}</small></td><td>{{ run.product_name }}</td><td>{{ run.good_packets }}</td>
+              <td>₹{{ "{:,.2f}".format(run.material_cost_paise / 100) }}</td><td>₹{{ "{:,.2f}".format(run.labour_cost_paise / 100) }}</td><td>₹{{ "{:,.2f}".format(run.utilities_cost_paise / 100) }}</td><td><strong>₹{{ "{:,.2f}".format(run.total_cost_paise / 100) }}</strong></td>
+              <td>{% if run.cost_per_good_packet_paise is not none %}₹{{ "{:,.2f}".format(run.cost_per_good_packet_paise / 100) }}{% else %}Not calculable{% endif %}</td>
+            </tr>
+          {% endfor %}</tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="finance-empty"><i class="bi bi-pie-chart" aria-hidden="true"></i><span>No completed production runs are available for actual cost composition.</span></div>
+    {% endif %}
+    <p class="finance-method-note">Ingredient/material versus packaging groups use material-name keywords for display only. All material unit costs are the saved per-run cost snapshots. No sample costs are inserted.</p>
+  </section>
+
+  <div class="finance-grid">
+    <section class="finance-panel" id="creditRisk" tabindex="-1">
+      <div class="finance-panel-heading">
+        <span class="finance-panel-icon finance-icon-amber"><i class="bi bi-person-exclamation" aria-hidden="true"></i></span>
+        <div><h3>Customer credit risk monitor</h3><p>Transparent rule-based flags from invoice balances and age. This is not a credit-bureau or machine-learning score.</p></div>
+      </div>
+      {% if workspace.credit_risk %}
+        <div class="finance-table-wrap"><table class="finance-table">
+          <thead><tr><th>Customer</th><th>Outstanding</th><th>Over 30 days</th><th>Oldest balance</th><th>Rule flag</th></tr></thead>
+          <tbody>{% for customer in workspace.credit_risk %}
+            <tr><td><strong>{{ customer.name }}</strong><small>{{ customer.state }} · {{ customer.invoice_count }} open invoice(s)</small></td>
+              <td>₹{{ "{:,.2f}".format(customer.outstanding_paise / 100) }}</td><td>₹{{ "{:,.2f}".format(customer.overdue_paise / 100) }}</td><td>{{ customer.oldest_unpaid_days }} days</td>
+              <td><span class="credit-risk-tag risk-{{ customer.risk }}">{{ customer.risk|title }}</span><small>{{ customer.reasons|join(" · ") }}</small></td></tr>
+          {% endfor %}</tbody>
+        </table></div>
+      {% else %}<div class="finance-empty"><i class="bi bi-people" aria-hidden="true"></i><span>No customers or invoice balances are recorded.</span></div>{% endif %}
+      <p class="finance-method-note">High: balance more than 30 days old or at least ₹10,000. Watch: any other open balance or at least ₹2,500. Clear: no unpaid invoice balance.</p>
+    </section>
+
+    <section class="finance-panel" id="invoiceDifferences" tabindex="-1">
+      <div class="finance-panel-heading">
+        <span class="finance-panel-icon finance-icon-pink"><i class="bi bi-receipt-cutoff" aria-hidden="true"></i></span>
+        <div><h3>Invoice difference detector</h3><p>Compares saved invoice arithmetic and GST with order lines, customer state, dispatches, and payments.</p></div>
+        <span class="finance-alert-count">{{ workspace.alert_count }}</span>
+      </div>
+      {% if workspace.invoice_differences %}
+        <div class="finance-difference-list">
+          {% for item in workspace.invoice_differences %}
+            <article class="finance-difference-item{% if not item.issues %} difference-clear{% endif %}">
+              <div><strong>{{ item.order_number }} · {{ item.customer_name }}</strong><span class="credit-risk-tag {% if item.issues %}risk-high{% else %}risk-clear{% endif %}">{{ item.status_label }}</span></div>
+              <small>{{ item.status|replace("_", " ")|title }} · {{ item.ordered_packets }} ordered · {{ item.dispatched_packets }} dispatched{% if item.invoice_number %} · {{ item.invoice_number }}{% endif %}</small>
+              <small>Invoice {% if item.invoice_total_paise is not none %}₹{{ "{:,.2f}".format(item.invoice_total_paise / 100) }}{% else %}missing{% endif %} · expected ₹{{ "{:,.2f}".format(item.expected_total_paise / 100) }} · paid ₹{{ "{:,.2f}".format(item.paid_paise / 100) }}</small>
+              {% if item.issues %}<ul>{% for issue in item.issues %}<li>{{ issue }}</li>{% endfor %}</ul>{% endif %}
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}<div class="finance-empty"><i class="bi bi-check2-circle" aria-hidden="true"></i><span>No order or invoice transactions are recorded yet.</span></div>{% endif %}
+    </section>
+  </div>
+
+  <div class="finance-grid finance-grid-secondary">
+    <section class="finance-panel" id="auditEvidence" tabindex="-1">
+      <div class="finance-panel-heading">
+        <span class="finance-panel-icon finance-icon-cyan"><i class="bi bi-folder2-open" aria-hidden="true"></i></span>
+        <div><h3>Audit evidence vault</h3><p>Open a transaction to review its persisted order, invoice, dispatch, payment, and audit-event references.</p></div>
+      </div>
+      {% if workspace.orders %}
+        <form class="finance-evidence-filter" method="get" action="{{ url_for('finance.intelligence') }}#auditEvidence">
+          <label for="evidenceOrder">Select transaction</label>
+          <select class="form-select" name="order" id="evidenceOrder">
+            {% for order in workspace.orders %}<option value="{{ order.id }}" {% if order.id == workspace.selected_order_id %}selected{% endif %}>{{ order.order_number }} · {{ order.customer_name }} · {{ order.status|replace("_", " ")|title }}</option>{% endfor %}
+          </select>
+          <button type="submit" class="btn btn-primary">Open evidence</button>
+        </form>
+        {% if workspace.evidence %}
+          <div class="finance-evidence-list">
+            {% for evidence in workspace.evidence %}
+              <article><span class="evidence-type">{{ evidence.kind }}</span><div><strong>{{ evidence.reference }}</strong><small>{{ evidence.when[:19]|replace("T", " ") }} · {{ evidence.detail }}</small></div></article>
+            {% endfor %}
+          </div>
+        {% else %}<div class="finance-empty">No supporting records are linked to this order.</div>{% endif %}
+      {% else %}<div class="finance-empty"><i class="bi bi-folder2" aria-hidden="true"></i><span>No orders are available to open in the evidence vault.</span></div>{% endif %}
+      {% if workspace.recent_evidence %}
+        <h4 class="finance-subheading">Recent purchase, production, invoice, dispatch, and payment records</h4>
+        <div class="finance-evidence-list finance-evidence-list-compact">
+          {% for evidence in workspace.recent_evidence %}
+            <article><span class="evidence-type">{{ evidence.kind }}</span><div><strong>{{ evidence.reference }} · {{ evidence.subject }}</strong><small>{{ evidence.recorded_at[:19]|replace("T", " ") }} · {{ evidence.actor }}</small></div></article>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </section>
+
+    <section class="finance-panel" id="auditReadiness" tabindex="-1">
+      <div class="finance-panel-heading">
+        <span class="finance-panel-icon finance-icon-teal"><i class="bi bi-clipboard2-data" aria-hidden="true"></i></span>
+        <div><h3>Month-end audit readiness</h3><p>{{ workspace.readiness.month }} · rule-based checklist, not a certification or audit opinion.</p></div>
+      </div>
+      <div class="readiness-detail-score"><strong>{{ workspace.readiness.score }}<small>/100</small></strong><span>{{ workspace.readiness.issue_count }} failing checklist item(s)</span></div>
+      <div class="readiness-check-list">
+        {% for check in workspace.readiness.checks %}
+          <div class="readiness-check-row"><span><i class="bi {% if check.issues %}bi-exclamation-circle-fill{% else %}bi-check-circle-fill{% endif %}" aria-hidden="true"></i>{{ check.label }}</span><strong class="{% if check.issues %}check-has-issues{% endif %}">{{ check.issues }} issue(s)</strong></div>
+        {% endfor %}
+      </div>
+      {% if workspace.readiness.issues %}
+        <ul class="readiness-issue-list">{% for issue in workspace.readiness.issues %}<li>{{ issue }}</li>{% endfor %}</ul>
+      {% else %}<p class="readiness-clear-note"><i class="bi bi-check2-circle" aria-hidden="true"></i> No failing checks were found in the records examined.</p>{% endif %}
+      <p class="finance-method-note">Invoice/dispatch checks examine the current order register. Missing invoice, payment, purchase-line, or lot evidence is reported only where the corresponding record/status exists.</p>
+    </section>
+  </div>
+
+  <section class="finance-panel" id="transactionJourney" tabindex="-1">
+    <div class="finance-panel-heading">
+      <span class="finance-panel-icon finance-icon-purple"><i class="bi bi-signpost-split" aria-hidden="true"></i></span>
+      <div><h3>Transaction journey replay</h3><p>Follow the selected order across recorded business evidence and immutable audit events.</p></div>
+    </div>
+    {% if workspace.journey %}
+      <div class="journey-order-heading"><strong>{{ workspace.journey.order.reference }}</strong><span>{{ workspace.journey.order.detail }}</span></div>
+      <ol class="transaction-journey">
+        {% for event in workspace.journey.events %}
+          <li><span class="journey-node"></span><div><span class="evidence-type">{{ event.kind }}</span><strong>{{ event.reference }}</strong><small>{{ event.when[:19]|replace("T", " ") }} · {{ event.detail }}</small></div></li>
+        {% endfor %}
+      </ol>
+      <p class="finance-method-note"><i class="bi bi-info-circle" aria-hidden="true"></i> {{ workspace.journey.milestones_note }}</p>
+    {% else %}
+      <div class="finance-empty"><i class="bi bi-signpost" aria-hidden="true"></i><span>Create or select a saved order to replay its transaction journey.</span></div>
+    {% endif %}
+  </section>
+</section>
+{% endblock %}

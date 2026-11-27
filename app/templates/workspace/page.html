@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block content %}
+  <section class="workspace-page-hero">
+    <div>
+      <span class="workspace-page-kicker"><i class="bi {{ menu.icon }}" aria-hidden="true"></i> {{ menu.section }}</span>
+      <h2>{{ menu.label }}</h2>
+      <p>{{ menu.description }}</p>
+    </div>
+    <a class="workspace-back-link" href="{{ url_for('dashboard') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i> Factory Overview</a>
+  </section>
+
+  {% if workspace_data.read_only %}
+    <p class="workspace-readonly-note"><i class="bi bi-shield-lock" aria-hidden="true"></i> Read-only auditor view. All figures below are calculated from saved records.</p>
+  {% endif %}
+
+  <section class="workspace-stat-grid" aria-label="{{ menu.label }} metrics">
+    {% for metric in workspace_data.metrics %}
+      <article class="workspace-stat-card workspace-stat-{{ loop.index }}">
+        <div class="workspace-stat-icon"><i class="bi {{ metric.icon }}" aria-hidden="true"></i></div>
+        <span>{{ metric.label }}</span>
+        <strong>{{ metric.value }}</strong>
+        <small>{{ metric.caption }}</small>
+      </article>
+    {% endfor %}
+  </section>
+
+  <section class="workspace-record-panel">
+    <div class="workspace-record-heading">
+      <div>
+        <span class="workspace-page-kicker"><i class="bi bi-database" aria-hidden="true"></i> LIVE APPLICATION RECORDS</span>
+        <h3>{{ menu.label }} records</h3>
+        <p>Showing the latest {{ workspace_data.rows|length }} matching saved records. This is not a sample-data view.</p>
+      </div>
+      <label class="workspace-search">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <span class="visually-hidden">Filter table rows</span>
+        <input type="search" data-workspace-filter placeholder="Filter these records" autocomplete="off">
+      </label>
+    </div>
+
+    {% if workspace_data.rows %}
+      <div class="workspace-table-wrap">
+        <table class="workspace-data-table">
+          <thead><tr>{% for column in workspace_data.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+          <tbody data-workspace-rows>
+            {% for row in workspace_data.rows %}
+              <tr>{% for column in workspace_data.columns %}<td>{{ row[column] }}</td>{% endfor %}</tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="workspace-filter-empty" data-filter-empty hidden>No rows match your filter.</p>
+    {% else %}
+      <div class="workspace-empty-state">
+        <span><i class="bi bi-inboxes" aria-hidden="true"></i></span>
+        <strong>No records yet</strong>
+        <p>{{ workspace_data.empty }}</p>
+      </div>
+    {% endif %}
+
+    <div class="workspace-record-footer">
+      <span><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Refresh this page to load the latest saved data.</span>
+      {% if can_open_primary %}
+        <a class="btn workspace-action-link" href="{{ primary_href }}">{{ menu.action }} <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+      {% endif %}
+    </div>
+  </section>
+{% endblock %}
+{% block page_scripts %}
+  <script src="{{ url_for('static', filename='js/workspace-page.js') }}" defer></script>
+{% endblock %}

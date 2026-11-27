@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="inventory-intelligence" id="inventoryIntelligence">
+  <header class="inventory-hero">
+    <div>
+      <span class="inventory-kicker"><i class="bi bi-box-seam" aria-hidden="true"></i> INVENTORY INTELLIGENCE · LEDGER TRACEABILITY</span>
+      <h2>Every movement has a place.</h2>
+      <p>Follow stock receipts, expiry-aware material issues, production use, physical counts, and potential customer exposure from one ledger-backed workspace.</p>
+    </div>
+    <span class="inventory-live-badge"><i class="bi bi-database-check" aria-hidden="true"></i> LIVE SQLITE LEDGERS</span>
+  </header>
+
+  <nav class="inventory-jump-nav" aria-label="Inventory intelligence sections">
+    <a href="#stockFlow"><i class="bi bi-diagram-3" aria-hidden="true"></i> Stock flow</a>
+    <a href="#expiryPriority"><i class="bi bi-hourglass-split" aria-hidden="true"></i> Expiry priority</a>
+    <a href="#stockReconciliation"><i class="bi bi-clipboard2-check" aria-hidden="true"></i> Reconciliation</a>
+    <a href="#batchRecall"><i class="bi bi-signpost-split" aria-hidden="true"></i> Batch recall</a>
+    {% if can_receive %}<a href="#receiveLot"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Record receipt</a>{% endif %}
+  </nav>
+
+  <section class="inventory-summary-grid" aria-label="Current inventory balances">
+    <article class="inventory-summary-card">
+      <span><i class="bi bi-boxes" aria-hidden="true"></i> RAW MATERIALS</span>
+      <strong>{{ workspace.materials|length }}</strong>
+      <small>Active materials with ledger balances</small>
+    </article>
+    <article class="inventory-summary-card">
+      <span><i class="bi bi-box-seam" aria-hidden="true"></i> FINISHED GOODS</span>
+      <strong>{{ workspace.products|length }}</strong>
+      <small>Active products with ledger balances</small>
+    </article>
+    <article class="inventory-summary-card">
+      <span><i class="bi bi-hourglass-split" aria-hidden="true"></i> TRACKED LOTS</span>
+      <strong>{{ workspace.lots|length }}</strong>
+      <small>Lots with remaining recorded quantity</small>
+    </article>
+    <article class="inventory-summary-card">
+      <span><i class="bi bi-clipboard2-check" aria-hidden="true"></i> COUNTS TO REVIEW</span>
+      <strong>{{ workspace.reconciliations|selectattr("status", "equalto", "pending")|list|length }}</strong>
+      <small>Awaiting an independent reviewer</small>
+    </article>
+  </section>
+
+  <div class="inventory-layout">
+    <article class="inventory-panel inventory-flow-panel" id="stockFlow" tabindex="-1">
+      <div class="inventory-panel-heading">
+        <span class="inventory-panel-icon"><i class="bi bi-diagram-3" aria-hidden="true"></i></span>
+        <div><h3>Live stock flow</h3><p>Recent receipts, material issues, production output, dispatches, and adjustments from append-only ledgers.</p></div>
+      </div>
+      <div class="inventory-flow-lanes">
+        <div><span class="flow-lane-dot flow-receipt"></span><strong>Receipts</strong><small>Purchases / opening</small></div>
+        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+        <div><span class="flow-lane-dot flow-production"></span><strong>Production</strong><small>Material issue / output</small></div>
+        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+        <div><span class="flow-lane-dot flow-dispatch"></span><strong>Dispatch</strong><small>Finished goods movement</small></div>
+      </div>
+      <div class="inventory-balance-grid">
+        <section>
+          <h4>Raw material ledger balances</h4>
+          {% for material in workspace.materials %}
+            <div class="inventory-balance-row"><span>{{ material.name }}</span><strong>{{ material.balance_milliunits / 1000 }} {{ material.unit }}</strong></div>
+          {% else %}<small>No active raw materials.</small>{% endfor %}
+        </section>
+        <section>
+          <h4>Finished goods ledger balances</h4>
+          {% for product in workspace.products %}
+            <div class="inventory-balance-row"><span>{{ product.name }}</span><strong>{{ product.balance_packets }} packets</strong></div>
+          {% else %}<small>No active products.</small>{% endfor %}
+        </section>
+      </div>
+      {% if workspace.flow %}
+        <div class="inventory-table-wrap">
+          <table class="inventory-table">
+            <thead><tr><th>Time</th><th>Item</th><th>Movement</th><th>Quantity</th><th>Recorded by</th></tr></thead>
+            <tbody>
+              {% for event in workspace.flow %}
+                <tr>
+                  <td>{{ event.created_at[:16]|replace("T", " ") }}</td>
+                  <td><strong>{{ event.item_name }}</strong><small>{{ "Raw material" if event.stock_type == "raw_material" else "Finished good" }}</small></td>
+                  <td><span class="inventory-source-tag source-{{ event.source_type }}">{{ event.source_type|replace("_", " ")|title }}</span><small>{{ event.notes or "Ledger entry" }}</small></td>
+                  <td class="{% if event.quantity < 0 %}quantity-negative{% else %}quantity-positive{% endif %}">{{ "+" if event.quantity > 0 else "" }}{{ event.quantity / 1000 if event.stock_type == "raw_material" else event.quantity }} {{ event.unit }}</td>
+                  <td>{{ event.actor }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="inventory-empty"><i class="bi bi-inboxes" aria-hidden="true"></i><span>No stock movements are recorded yet.</span></div>
+      {% endif %}
+    </article>
+
+    <article class="inventory-panel inventory-expiry-panel" id="expiryPriority" tabindex="-1">
+      <div class="inventory-panel-heading">
+        <span class="inventory-panel-icon inventory-icon-gold"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span>
+        <div><h3>Material expiry priority</h3><p>Eligible tracked lots are issued earliest-expiry-first when Production records actual consumption.</p></div>
+      </div>
+      {% if workspace.lots %}
+        <div class="inventory-lot-list">
+          {% for lot in workspace.lots %}
+            <div class="inventory-lot-row">
+              <span class="lot-priority-dot priority-{{ lot.expiry_status }}"></span>
+              <div class="inventory-lot-copy">
+                <strong>{{ lot.material_name }} · {{ lot.lot_number }}</strong>
+                <small>{{ lot.remaining_milliunits / 1000 }} {{ lot.unit }} remaining · expires {{ lot.expires_on }} · {{ lot.supplier_name }}</small>
+              </div>
+              <span class="inventory-expiry-state state-{{ lot.expiry_status }}">{% if lot.days_to_expiry < 0 %}Expired {{ -lot.days_to_expiry }}d{% elif lot.days_to_expiry == 0 %}Expires today{% else %}{{ lot.days_to_expiry }}d{% endif %}</span>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="inventory-empty"><i class="bi bi-hourglass" aria-hidden="true"></i><span>No remaining tracked lots. Record dated receipts to enable expiry prioritization.</span></div>
+      {% endif %}
+      <p class="inventory-method-note"><i class="bi bi-info-circle" aria-hidden="true"></i> Only lots recorded in this workspace have expiry dates. Historical opening stock remains untracked and cannot be expiry-ranked. Expired tracked lots are excluded from automatic lot allocation.</p>
+    </article>
+  </div>
+
+  <div class="inventory-layout inventory-layout-secondary">
+    <article class="inventory-panel" id="stockReconciliation" tabindex="-1">
+      <div class="inventory-panel-heading">
+        <span class="inventory-panel-icon inventory-icon-teal"><i class="bi bi-clipboard2-check" aria-hidden="true"></i></span>
+        <div><h3>Stock reconciliation assistant</h3><p>Capture physical counts, compare with ledger balance, then ask a different authorized user to approve any adjustment.</p></div>
+      </div>
+      <div class="inventory-feedback" id="stockCountFeedback" role="status" aria-live="polite" hidden></div>
+      {% if can_count %}
+        <form class="inventory-form" id="stockCountForm">
+          <div class="inventory-form-row">
+            <div><label for="countStockType">Inventory type</label><select class="form-select" name="stock_type" id="countStockType"><option value="raw_material">Raw material</option><option value="finished_good">Finished good</option></select></div>
+            <div><label for="countItem">Item</label><select class="form-select" name="item_id" id="countItem" required></select></div>
+          </div>
+          <div class="inventory-form-row">
+            <div><label for="countQuantity">Physical quantity</label><input class="form-control" type="number" name="quantity" id="countQuantity" min="0" step="0.001" required></div>
+            <div><label for="countNotes">Count note</label><input class="form-control" type="text" name="notes" id="countNotes" maxlength="500" placeholder="Location, count sheet, or observation"></div>
+          </div>
+          <button class="btn btn-primary" type="submit"><i class="bi bi-clipboard-check" aria-hidden="true"></i> Save physical count</button>
+        </form>
+      {% else %}
+        <p class="inventory-readonly-note"><i class="bi bi-lock" aria-hidden="true"></i> Read-only view. Authorized stock staff can submit counts; Factory Admin or Owner reviews them.</p>
+      {% endif %}
+      {% if workspace.reconciliations %}
+        <div class="inventory-table-wrap inventory-reconciliation-table">
+          <table class="inventory-table">
+            <thead><tr><th>Count</th><th>Item</th><th>Ledger</th><th>Physical</th><th>Difference</th><th>Workflow</th></tr></thead>
+            <tbody>
+              {% for count in workspace.reconciliations %}
+                <tr>
+                  <td>#{{ count.id }}<small>{{ count.counted_at[:16]|replace("T", " ") }} · {{ count.counted_by_name }}</small></td>
+                  <td><strong>{{ count.item_name }}</strong><small>{{ "Raw material" if count.stock_type == "raw_material" else "Finished good" }}</small></td>
+                  <td>{{ count.ledger_quantity / 1000 if count.stock_type == "raw_material" else count.ledger_quantity }} {{ count.unit }}</td>
+                  <td>{{ count.counted_quantity / 1000 if count.stock_type == "raw_material" else count.counted_quantity }} {{ count.unit }}</td>
+                  <td class="{% if count.difference < 0 %}quantity-negative{% elif count.difference > 0 %}quantity-positive{% endif %}">{{ "+" if count.difference > 0 else "" }}{{ count.difference / 1000 if count.stock_type == "raw_material" else count.difference }}</td>
+                  <td>
+                    <span class="inventory-status-tag status-{{ count.status }}">{{ count.status|title }}</span>
+                    {% if can_review and count.status == "pending" and count.counted_by != current_user.id %}
+                      <button class="inventory-review-button" type="button" data-review-url="{{ url_for('inventory.approve_stock_count', count_id=count.id) }}">Review / adjust</button>
+                    {% elif count.reviewed_by_name %}<small>Reviewed by {{ count.reviewed_by_name }}</small>
+                    {% elif count.status == "pending" %}<small>Awaiting independent review</small>{% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="inventory-empty"><i class="bi bi-clipboard2" aria-hidden="true"></i><span>No physical counts have been submitted.</span></div>
+      {% endif %}
+    </article>
+
+    <article class="inventory-panel" id="batchRecall" tabindex="-1">
+      <div class="inventory-panel-heading">
+        <span class="inventory-panel-icon inventory-icon-pink"><i class="bi bi-signpost-split" aria-hidden="true"></i></span>
+        <div><h3>Batch recall navigator</h3><p>Trace tracked raw-material lots through actual production consumption to product and downstream dispatch records.</p></div>
+      </div>
+      {% if workspace.recall_traces %}
+        <label class="inventory-select-label" for="recallLot">Tracked lot</label>
+        <select class="form-select" id="recallLot">
+          {% for trace in workspace.recall_traces %}
+            <option value="{{ loop.index0 }}">{{ trace.material_name }} · {{ trace.lot_number }} · expires {{ trace.expires_on }}</option>
+          {% endfor %}
+        </select>
+        <div id="recallResult" class="inventory-recall-result" aria-live="polite"></div>
+        <p class="inventory-method-note"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> Existing dispatches are recorded at order level, not by production batch. Customer entries are potential product exposure after the affected batch date, not proof that a specific packet came from that batch. Multi-product dispatch quantities are marked ambiguous.</p>
+      {% else %}
+        <div class="inventory-empty"><i class="bi bi-signpost" aria-hidden="true"></i><span>No lot-to-production consumption trace is recorded yet. New lot receipts are allocated during actual production runs.</span></div>
+      {% endif %}
+    </article>
+  </div>
+
+  {% if can_receive %}
+    <article class="inventory-panel inventory-receipt-panel" id="receiveLot" tabindex="-1">
+      <div class="inventory-panel-heading">
+        <span class="inventory-panel-icon inventory-icon-cyan"><i class="bi bi-box-arrow-in-down" aria-hidden="true"></i></span>
+        <div><h3>Record purchase lot receipt</h3><p>A receipt creates its purchase record, purchase line, positive stock-ledger movement, lot expiry record, and audit event atomically.</p></div>
+      </div>
+      {% if workspace.materials %}
+        <form class="inventory-form" id="lotReceiptForm">
+          <div class="inventory-form-row inventory-form-row-three">
+            <div><label for="receiptMaterial">Raw material</label><select class="form-select" name="raw_material_id" id="receiptMaterial" required>{% for material in workspace.materials %}<option value="{{ material.id }}">{{ material.name }} · {{ material.unit }}</option>{% endfor %}</select></div>
+            <div><label for="receiptQuantity">Quantity</label><input class="form-control" type="number" name="quantity" id="receiptQuantity" min="0.001" step="0.001" required></div>
+            <div><label for="receiptUnitPrice">Unit price · ₹</label><input class="form-control" type="number" name="unit_price" id="receiptUnitPrice" min="0" step="0.01" required></div>
+          </div>
+          <div class="inventory-form-row inventory-form-row-three">
+            <div><label for="receiptSupplier">Supplier</label><input class="form-control" name="supplier_name" id="receiptSupplier" maxlength="160" required></div>
+            <div><label for="receiptPurchaseNumber">Purchase reference</label><input class="form-control" name="purchase_number" id="receiptPurchaseNumber" maxlength="80" required></div>
+            <div><label for="receiptLotNumber">Supplier lot number</label><input class="form-control" name="lot_number" id="receiptLotNumber" maxlength="80" required></div>
+          </div>
+          <div class="inventory-form-row">
+            <div><label for="receiptDate">Received on</label><input class="form-control" type="date" name="received_at" id="receiptDate" value="{{ workspace.today }}" required></div>
+            <div><label for="receiptExpiry">Expires on</label><input class="form-control" type="date" name="expires_on" id="receiptExpiry" required></div>
+          </div>
+          <button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle" aria-hidden="true"></i> Record receipt and ledger movement</button>
+        </form>
+        <div class="inventory-feedback" id="lotReceiptFeedback" role="status" aria-live="polite" hidden></div>
+      {% else %}
+        <p class="inventory-readonly-note">Add an active raw material before recording a lot receipt.</p>
+      {% endif %}
+    </article>
+  {% endif %}
+
+  <script id="inventoryCatalog" type="application/json">{{ {"materials": workspace.materials, "products": workspace.products}|tojson }}</script>
+  <script id="inventoryRecallData" type="application/json">{{ workspace.recall_traces|tojson }}</script>
+  <input type="hidden" id="inventoryLotApiUrl" value="{{ url_for('inventory.receive_lot') }}">
+  <input type="hidden" id="inventoryCountApiUrl" value="{{ url_for('inventory.add_stock_count') }}">
+</section>
+{% endblock %}
+
+{% block page_scripts %}
+  <script src="{{ url_for('static', filename='js/inventory-intelligence.js') }}" defer></script>
+{% endblock %}

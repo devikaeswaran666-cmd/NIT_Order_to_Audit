@@ -1,0 +1,124 @@
+{% set home = dashboard_data.factory_overview %}
+<section class="factory-home" aria-labelledby="factoryHomeTitle">
+  <div class="factory-home-heading">
+    <div>
+      <span class="factory-home-kicker"><i class="bi bi-stars" aria-hidden="true"></i> LIVE FACTORY COMMAND</span>
+      <h2 id="factoryHomeTitle">Your factory, in real time</h2>
+      <p>Every figure below is calculated from saved SQLite records. Missing business data is shown as unavailable, not estimated.</p>
+    </div>
+    <a class="factory-home-link" href="{{ url_for('workspace.mission_control') }}">Open Mission Control <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+  </div>
+
+  <section class="factory-gauge-grid" aria-label="Operational health gauges">
+    {% for gauge in home.gauges %}
+      <article class="factory-gauge-card gauge-card-{{ loop.index }}">
+        <div class="factory-gauge-top"><span>{{ gauge.label }}</span><i class="bi {{ gauge.icon }}" aria-hidden="true"></i></div>
+        <div class="factory-gauge-orbit" style="--gauge-value: {{ gauge.value if gauge.value is not none else 0 }}; --gauge-color: {% if loop.index == 3 %}var(--starlight){% elif loop.index == 5 %}var(--nebula-pink){% else %}var(--cosmic-cyan){% endif %};" role="img" aria-label="{{ gauge.label }}: {{ gauge.display }}">
+          <div class="factory-gauge-core"><strong>{{ gauge.display }}</strong><small>{{ gauge.status }}</small></div>
+        </div>
+        <p>{{ gauge.caption }}</p>
+      </article>
+    {% endfor %}
+  </section>
+
+  <section class="factory-summary-grid" aria-label="Live business summary">
+    <article class="factory-summary-card summary-sales">
+      <span class="summary-icon"><i class="bi bi-currency-rupee" aria-hidden="true"></i></span>
+      <span>Invoiced sales</span><strong>{{ home.sales_summary }}</strong>
+      <small>Saved invoice totals{% if home.role_limited %} · your orders{% endif %}</small>
+      <a href="{{ url_for('workspace.sales_management') }}">View sales <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </article>
+    <article class="factory-summary-card summary-production">
+      <span class="summary-icon"><i class="bi bi-gear-wide-connected" aria-hidden="true"></i></span>
+      <span>Production output</span><strong>{{ home.production_summary }} <small>good packets</small></strong>
+      <small>Actual saved batch output</small>
+      {% if current_user.role != "salesman" %}<a href="{{ url_for('workspace.production_dashboard') }}">View production <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+    </article>
+    <article class="factory-summary-card summary-raw">
+      <span class="summary-icon"><i class="bi bi-boxes" aria-hidden="true"></i></span>
+      <span>Raw material stock</span><strong>{{ home.raw_material_count }} <small>materials</small></strong>
+      <small>Balances use ledger entries only</small>
+      <details class="factory-stock-details">
+        <summary>Show ledger balances</summary>
+        {% if home.raw_stock %}
+          <div>{% for item in home.raw_stock %}<span><b>{{ item.name }}</b><strong>{{ item.balance }}</strong></span>{% endfor %}</div>
+        {% else %}
+          <small>No raw-material balances are saved yet.</small>
+        {% endif %}
+      </details>
+      {% if current_user.role != "salesman" %}<a href="{{ url_for('workspace.raw_material_management') }}">View materials <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+    </article>
+    <article class="factory-summary-card summary-finished">
+      <span class="summary-icon"><i class="bi bi-box-seam" aria-hidden="true"></i></span>
+      <span>Finished goods</span><strong>{{ home.finished_stock }} <small>packets</small></strong>
+      <small>Net finished-goods ledger</small>
+      <a href="{{ url_for('workspace.finished_goods_inventory') }}">View inventory <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </article>
+    <article class="factory-summary-card summary-pending">
+      <span class="summary-icon"><i class="bi bi-hourglass-split" aria-hidden="true"></i></span>
+      <span>Pending orders</span><strong>{{ home.pending_orders }}</strong>
+      <small>Awaiting verification or approval</small>
+      <a href="{{ url_for('workspace.order_management') }}">Review orders <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </article>
+    <article class="factory-summary-card summary-delayed">
+      <span class="summary-icon"><i class="bi bi-truck" aria-hidden="true"></i></span>
+      <span>Delayed deliveries</span><strong>{{ home.delayed_deliveries }}</strong>
+      <small>{{ home.delayed_delivery_note }}</small>
+      <a href="{{ url_for('workspace.delivery_tracking') }}">View dispatches <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </article>
+    <article class="factory-summary-card summary-outstanding">
+      <span class="summary-icon"><i class="bi bi-wallet2" aria-hidden="true"></i></span>
+      <span>Customer outstanding</span><strong>{{ home.outstanding }}</strong>
+      <small>Invoice balances less saved payments{% if home.role_limited %} · your orders{% endif %}</small>
+      <a href="{{ url_for('workspace.payment_management') if current_user.role in ("factory_admin", "accountant_auditor", "owner") else url_for('orders.intelligence') }}">View payments <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+    </article>
+  </section>
+
+  <section class="factory-alert-grid" aria-label="Factory activities and alerts">
+    <article class="factory-live-panel">
+      <div class="factory-panel-heading">
+        <div><span class="factory-home-kicker">RECENT FACTORY ACTIVITY</span><h3>Latest saved events</h3></div>
+        <i class="bi bi-activity" aria-hidden="true"></i>
+      </div>
+      {% if home.recent_activity %}
+        <div class="factory-event-list">
+          {% for item in home.recent_activity %}
+            <div class="factory-event"><span class="factory-event-dot"></span><span><strong>{{ item.title }}</strong><small>{{ item.subtitle }}</small></span></div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="factory-empty"><i class="bi bi-inbox" aria-hidden="true"></i> No saved factory events yet.</div>
+      {% endif %}
+    </article>
+    <article class="factory-live-panel">
+      <div class="factory-panel-heading">
+        <div><span class="factory-home-kicker">CRITICAL ALERTS</span><h3>Items to review</h3></div>
+        <span class="factory-alert-count">{{ home.alerts|length }}</span>
+      </div>
+      {% if home.alerts %}
+        <div class="factory-alert-list">
+          {% for alert in home.alerts %}
+            <div class="factory-alert-item alert-{{ alert.tone }}"><i class="bi {{ alert.icon }}" aria-hidden="true"></i><span><strong>{{ alert.title }}</strong><small>{{ alert.detail }}</small></span></div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="factory-empty"><i class="bi bi-check2-circle" aria-hidden="true"></i> No rule-based critical alerts from the saved records.</div>
+      {% endif %}
+    </article>
+  </section>
+
+  <section class="factory-chart-grid" aria-label="Database-backed factory charts">
+    {% for chart in home.charts %}
+      <article class="factory-live-panel factory-chart-panel">
+        <div class="factory-panel-heading"><div><h3>{{ chart.title }}</h3><p>{{ chart.description }}</p></div><i class="bi bi-bar-chart-line" aria-hidden="true"></i></div>
+        {% if chart.labels %}
+          <div class="factory-chart-wrap"><canvas id="{{ chart.id }}" role="img" aria-label="{{ chart.title }} from saved database records"></canvas></div>
+          <p class="role-chart-fallback" id="{{ chart.id }}Fallback" hidden>Chart.js is unavailable; saved figures remain available in the related workspace tables.</p>
+        {% else %}
+          <div class="factory-chart-empty">No saved records to chart yet.</div>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </section>
+  <script type="application/json" id="factoryOverviewChartData">{{ home.charts|tojson }}</script>
+</section>
